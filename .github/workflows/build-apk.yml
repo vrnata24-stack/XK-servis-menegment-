@@ -28,6 +28,8 @@ jobs:
 
       - name: Add Android platform & sync Capacitor
         run: |
+          mkdir -p www
+          cp index.html icon-192.png icon-512.png www/
           npx cap add android
           npx cap sync android
 
