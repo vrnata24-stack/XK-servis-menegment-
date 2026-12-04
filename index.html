@@ -275,6 +275,14 @@ summary{font-weight:700;cursor:pointer;color:var(--accent)}
       </div>
     </div>
 
+<div id="lowRangeBanner" class="alert-box info mt-12" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:0">
+  <div>
+    <strong id="lowRangeTitle">⚙️ REDUKČNÍ PŘEVODOVKA: ODPOJENA (4HI)</strong>
+    <div class="muted" id="lowRangeSub">Přímý převod 1:1 • Režim silnice / běžný pohon 4x4</div>
+  </div>
+  <span id="lowRangePill" class="pill">ODPOJENA</span>
+</div>
+
     <div id="offroadAlerts" class="mt-12"></div>
 
     <div class="card mt-12">
@@ -503,6 +511,13 @@ summary{font-weight:700;cursor:pointer;color:var(--accent)}
       <details><summary>⛽ Odvzdušnění palivového filtru OM642</summary><p class="muted mt-8">Po výměně filtru naplňte nový filtr čistou naftou, 3–4× zapněte zapalování do polohy RUN na 15 sekund (bez startování), aby podávací čerpadlo v nádrži vytlačilo vzduch. Teprve poté startujte.</p></details>
       <details><summary>🔥 Regenerace DPF v praxi</summary><p class="muted mt-8">Při teplotě spalin (PID 013C) nad 520 °C probíhá aktivní regenerace. Nechcípejte motor – jeďte 15 minut plynule kolem 2 000–2 500 ot./min (ideálně 3.–4. stupeň), dokud teplota neklesne pod 400 °C.</p></details>
       <details><summary>⚠️ Typické závady OM642 (Swirl motor & chladič oleje)</summary><p class="muted mt-8">1) Únik oleje z těsnění chladiče oleje ve "V" motoru (fialová Viton těsnění). 2) Olej z odvětrání klikovky (PCV) kapající z oranžového těsnění sání turba přímo na servomotor vířivých klapek (SWIRL / P2015).</p></details>
+    </div>
+
+    <div class="card mt-16">
+      <h2>⚖️ O aplikaci, bezpečnost & ochrana soukromí</h2>
+      <p class="muted"><strong>Bezpečnostní upozornění:</strong> Neobsluhujte aplikaci během řízení. Všechny servisní postupy, utahovací momenty a diagnostické údaje mají informativní charakter – při jakýchkoliv pochybnostech postupujte podle oficiálního dílenského manuálu výrobce. Autor nenese odpovědnost za škody způsobené nesprávným použitím.</p>
+      <p class="muted mt-8"><strong>Ochrana soukromí (100% Offline):</strong> Aplikace neshromažďuje, neodesílá ani nesdílí žádná osobní data. Servisní knížka i nastavení vozu jsou uloženy výhradně lokálně v paměti vašeho zařízení. Oprávnění Bluetooth slouží pouze ke komunikaci s OBD-II adaptérem.</p>
+      <p class="muted mt-8"><strong>Ochranné známky:</strong> Nezávislá aplikace třetí strany. Názvy Jeep®, Commander, Grand Cherokee a Mopar® jsou ochrannými známkami společnosti FCA US LLC / Stellantis a jsou použity výhradně k popisu kompatibility.</p>
     </div>
   </section>
 </main>
@@ -753,21 +768,18 @@ const DEFAULT_CONFIG = {
   model: 'xk',
   engine: '3.0_crd',
   drive: 'qd2',
-  tire: '245/75 R17',
-  speedCorr: true,
-  susp: 'EFS Elite 2" Lift',
-  name: 'Expediční XK • Light Khaki'
+  tire: '245/65 R17',
+  speedCorr: false,
+  susp: 'Sériový podvozek',
+  name: 'Commander XK / Grand Cherokee WK'
 };
 
 let state = JSON.parse(localStorage.getItem('jeep_xk_state_v3') || 'null') || {
-  odo: 248500,
+  odo: 180000,
   plan: 'B',
   config: DEFAULT_CONFIG,
   items: null,
-  logs: [
-    { id:1, date:'2026-06-15', km:242000, cat:'Olej & Filtry', cost:3450, title:'Výměna oleje OM642 + vzduchový filtr', note:'9,5 l 5W-30 MB 229.51, filtr Mann' },
-    { id:2, date:'2026-03-10', km:238000, cat:'Brzdy & Podvozek', cost:4800, title:'Přední brzdové destičky + vyčištění třmenů', note:'Vodící čepy promazány silikonem' }
-  ]
+  logs: []
 };
 if(!state.config) state.config = { ...DEFAULT_CONFIG };
 if(state.config.speedCorr === undefined) state.config.speedCorr = true;
@@ -1603,8 +1615,8 @@ async function connectBtClassicDevice(mac, name){
   );
 }
 
-// Serialized OBD command sender: guarantees only 1 GATT write is ever in flight!
-function sendOBD(cmd, timeout=1600){
+// Serialized OBD command sender: guarantees only 1 GATT/BT write is ever in flight!
+function sendOBD(cmd, timeout=550){
   const task = obdQueue.then(async () => {
     if(!obdConnected) return '';
     rxBuffer = '';
@@ -1621,12 +1633,13 @@ function sendOBD(cmd, timeout=1600){
     }catch(e){
       termLog('! Chyba zápisu (' + cmd + '): ' + e.message);
       if(rxResolve){ rxResolve(''); rxResolve=null; }
-      await sleep(120);
+      await sleep(50);
       return '';
     }
     const resp = await p;
     termLog('> ' + cmd + '  =>  ' + resp.replace(/\r|\n/g,' '));
-    await sleep(35);
+    const pause = /STOPPED/i.test(resp) ? 80 : 10;
+    await sleep(pause);
     return resp;
   });
   obdQueue = task.catch(() => '');
@@ -1664,16 +1677,16 @@ function startPolling(){
 async function runPollCycle(){
   if(!obdConnected || !pollingActive) return;
   try{
-    const vStr = await sendOBD('ATRV', 1200);
+    const vStr = await sendOBD('ATRV', 500);
     const vm = vStr.match(/(\d+\.\d+)/); if(vm) liveData.volt = parseFloat(vm[1]);
-    let b = parseHexBytes(await sendOBD('01051',1200), '4105'); if(b && b.length>=1) liveData.coolant = b[0] - 40;
-    b = parseHexBytes(await sendOBD('010C1',1200), '410C'); if(b && b.length>=2) liveData.rpm = ((b[0]*256)+b[1])/4;
-    b = parseHexBytes(await sendOBD('010D1',1200), '410D'); if(b && b.length>=1){ const sf = state.config.speedCorr ? ((TIRES[state.config.tire]||TIRES['245/65 R17']).factor) : 1; liveData.speed = Math.round(b[0] * sf); }
-    b = parseHexBytes(await sendOBD('01231',1200), '4123'); if(b && b.length>=2) liveData.rail = (((b[0]*256)+b[1])*10)/100;
-    b = parseHexBytes(await sendOBD('010B1',1200), '410B'); if(b && b.length>=1) liveData.boost = Math.max(0, (b[0] - 100)/100);
-    b = parseHexBytes(await sendOBD('01041',1200), '4104'); if(b && b.length>=1) liveData.load = (b[0]*100)/255;
-    b = parseHexBytes(await sendOBD('010F1',1200), '410F'); if(b && b.length>=1) liveData.iat = b[0] - 40;
-    b = parseHexBytes(await sendOBD('013C1',1200), '413C'); if(b && b.length>=2) liveData.dpf = (((b[0]*256)+b[1])/10) - 40;
+    let b = parseHexBytes(await sendOBD('01051',550), '4105'); if(b && b.length>=1) liveData.coolant = b[0] - 40;
+    b = parseHexBytes(await sendOBD('010C1',550), '410C'); if(b && b.length>=2) liveData.rpm = ((b[0]*256)+b[1])/4;
+    b = parseHexBytes(await sendOBD('010D1',550), '410D'); if(b && b.length>=1){ const sf = state.config.speedCorr ? ((TIRES[state.config.tire]||TIRES['245/65 R17']).factor) : 1; liveData.speed = Math.round(b[0] * sf); }
+    b = parseHexBytes(await sendOBD('01231',550), '4123'); if(b && b.length>=2) liveData.rail = (((b[0]*256)+b[1])*10)/100;
+    b = parseHexBytes(await sendOBD('010B1',550), '410B'); if(b && b.length>=1) liveData.boost = Math.max(0, (b[0] - 100)/100);
+    b = parseHexBytes(await sendOBD('01041',550), '4104'); if(b && b.length>=1) liveData.load = (b[0]*100)/255;
+    b = parseHexBytes(await sendOBD('010F1',550), '410F'); if(b && b.length>=1) liveData.iat = b[0] - 40;
+    b = parseHexBytes(await sendOBD('013C1',600), '413C'); if(b && b.length>=2) liveData.dpf = (((b[0]*256)+b[1])/10) - 40;
     if(document.getElementById('extCanPoll')?.checked){
       await pollExtendedDrivetrain();
     }
@@ -1681,7 +1694,7 @@ async function runPollCycle(){
     renderOffroad();
   }catch{}
   if(obdConnected && pollingActive){
-    pollTimer = setTimeout(runPollCycle, 250);
+    pollTimer = setTimeout(runPollCycle, 60);
   }
 }
 
@@ -1800,16 +1813,16 @@ async function clearDTCs(){
 let offSimRunning = false, offSimTimer = null, extPollTick = 0;
 
 async function pollExtendedDrivetrain(){
-  // Poll TCM (7E1) & FDCM (740) every 3rd cycle to keep main ECM loop fast and rock-solid
+  // Poll TCM (7E1) & FDCM (740) every 2nd cycle to keep main ECM loop fast and responsive
   extPollTick++;
-  if(extPollTick % 3 !== 0) return;
+  if(extPollTick % 2 !== 0) return;
   try{
     const engKey = state.config.engine || '3.0_crd';
     const is545 = (engKey === '4.7_v8' || engKey === '5.7_hemi');
     // 1. Transmission oil temp from TCM (CAN ID 7E1)
-    const hTcm = await sendOBD('ATSH7E1', 1000);
+    const hTcm = await sendOBD('ATSH7E1', 450);
     if(hTcm.includes('OK')){
-      const tResp = await sendOBD(is545 ? '2101' : '2130', 1800);
+      const tResp = await sendOBD(is545 ? '2101' : '2130', 750);
       const tb = parseHexBytes(tResp, is545 ? '6101' : '6130');
       if(is545 && tb && tb.length >= 2){
         const rawT = tb[1] - 40;
@@ -1823,10 +1836,10 @@ async function pollExtendedDrivetrain(){
     // 2. FDCM (Final Drive Control Module - NV245 4LO & ELSD) on CAN-C (740)
     const drv = DRIVES[state.config.drive] || DRIVES['qd2'];
     if(drv.tcase){
-      const hFdcm = await sendOBD('ATSH740', 1000);
+      const hFdcm = await sendOBD('ATSH740', 450);
       if(hFdcm.includes('OK')){
         // Query FDCM status PID 2110 (2101 returns 7F2112 on XK FDCM)
-        const fResp = await sendOBD('2110', 1500);
+        const fResp = await sendOBD('2110', 750);
         const fb = parseHexBytes(fResp, '6110');
         if(fb && fb.length >= 3){
           if(drv.elsd){
@@ -1840,8 +1853,8 @@ async function pollExtendedDrivetrain(){
   }catch{}
   // Always restore standard OBD-II functional broadcast header (retry once if needed)
   try{
-    const r = await sendOBD('ATSH7DF', 1000);
-    if(!r.includes('OK')) await sendOBD('ATSH7DF', 1200);
+    const r = await sendOBD('ATSH7DF', 450);
+    if(!r.includes('OK')) await sendOBD('ATSH7DF', 550);
   }catch{}
 }
 
@@ -1963,6 +1976,41 @@ function renderOffroad(){
   document.getElementById('svgTcaseMode').setAttribute('fill', is4Lo ? '#fbbf24' : '#38bdf8');
   document.getElementById('svgFrontProp').setAttribute('stroke', isCenterLock ? '#f59e0b' : '#475569');
   document.getElementById('svgRearProp').setAttribute('stroke', isCenterLock ? '#f59e0b' : '#475569');
+
+  // Explicit transfer-case reduction status indicator (4LO engaged vs. 4HI / Neutral disconnected)
+  const isNeutral = tcMode.toUpperCase().includes('NEUTRAL') || tcMode.trim() === 'N';
+  const lowEngaged = has4x4 && is4Lo;
+  const lrBanner = document.getElementById('lowRangeBanner');
+  const lrTitle = document.getElementById('lowRangeTitle');
+  const lrSub = document.getElementById('lowRangeSub');
+  const lrPill = document.getElementById('lowRangePill');
+  if(lrBanner && lrTitle && lrSub && lrPill){
+    if(!has4x4){
+      lrBanner.className = 'alert-box info mt-12';
+      lrTitle.textContent = '⚙️ REDUKČNÍ PŘEVODOVKA: NENÍ VYBAVENO (2WD)';
+      lrSub.textContent = 'Vozidlo nemá rozdělovací převodovku s redukcí.';
+      lrPill.className = 'pill';
+      lrPill.textContent = '2WD';
+    } else if(lowEngaged){
+      lrBanner.className = 'alert-box ok mt-12';
+      lrTitle.textContent = '🔒 REDUKCE PŘIŘAZENA (4LO • 2,72:1)';
+      lrSub.textContent = 'Redukční převod je aktivní – maximální točivý moment v těžkém terénu.';
+      lrPill.className = 'pill ok';
+      lrPill.textContent = '4LO PŘIŘAZENA';
+    } else if(isNeutral){
+      lrBanner.className = 'alert-box warn mt-12';
+      lrTitle.textContent = '🔓 ROZVODOVKA V NEUTRÁLU (N – ODPOJENO)';
+      lrSub.textContent = 'Pohon náprav je rozpojen (režim pro odtah / vyproštění).';
+      lrPill.className = 'pill warn';
+      lrPill.textContent = 'N ODPOJENO';
+    } else {
+      lrBanner.className = 'alert-box info mt-12';
+      lrTitle.textContent = `🔓 REDUKCE ODPOJENA (${tcMode})`;
+      lrSub.textContent = 'Redukční stupeň 4LO není přiřazen.';
+      lrPill.className = 'pill';
+      lrPill.textContent = 'ODPOJENA';
+    }
+  }
 
   // ELSD Differentials (Front & Rear)
   const fPct = drv.elsd ? (liveData.fDiffLock || 0) : 0;
