@@ -1,0 +1,106 @@
+name: Build Android APK & Signed Release AAB
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+          java-package: jdk
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Prepare www folder & sync Capacitor
+        run: |
+          mkdir -p www
+          if [ -f index.html ]; then cp index.html www/; fi
+          if [ -f icon-192.png ]; then cp icon-192.png www/; fi
+          if [ -f icon-512.png ]; then cp icon-512.png www/; fi
+          if [ ! -d android ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Add Android 12+ Bluetooth permissions & screen keep-on
+        run: |
+          if [ -f patch_manifest.py ]; then
+            python3 patch_manifest.py
+          fi
+
+      - name: Apply icon to Android launcher
+        run: |
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          for dir in android/app/src/main/res/mipmap-*; do
+            if [ -d "$dir" ]; then
+              if [ -f www/icon-192.png ]; then
+                cp www/icon-192.png "$dir/ic_launcher.png" || true
+                cp www/icon-192.png "$dir/ic_launcher_round.png" || true
+                cp www/icon-192.png "$dir/ic_launcher_foreground.png" || true
+              fi
+            fi
+          done
+
+      - name: Set Google Play versionCode & versionName
+        run: |
+          if [ -f android/app/build.gradle ]; then
+            sed -i 's/versionCode 1/versionCode 3/g' android/app/build.gradle
+            sed -i 's/versionName "1.0"/versionName "2.3.0"/g' android/app/build.gradle
+          fi
+
+      - name: Build Debug APK (for testing)
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: XKWK-Servis-Debug-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: warn
+
+      - name: Build Signed Release AAB (for Google Play)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -e
+          mkdir -p android/app
+          echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > android/release.keystore
+          cp android/release.keystore android/app/release.keystore
+          ls -lh android/release.keystore android/app/release.keystore
+          cd android
+          ./gradlew bundleRelease             -Pandroid.injected.signing.store.file=release.keystore             -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD"             -Pandroid.injected.signing.key.alias="$KEY_ALIAS"             -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+
+      - name: Clean up temporary keystore files
+        if: always()
+        run: |
+          rm -f android/release.keystore android/app/release.keystore
+
+      - name: Upload Signed Release AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: XKWK-Servis-Release-AAB
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: warn
