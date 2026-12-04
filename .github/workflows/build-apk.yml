@@ -74,6 +74,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > android/release.keystore
+          ls -lh android/release.keystore
           cd android
           ./gradlew bundleRelease \
             -Pandroid.injected.signing.store.file=release.keystore \
