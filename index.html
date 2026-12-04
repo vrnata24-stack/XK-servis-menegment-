@@ -258,6 +258,7 @@ summary{font-weight:700;cursor:pointer;color:var(--accent)}
       <div class="row">
         <button class="btn btn-primary btn-sm" onclick="connectBtClassic()">🔵 Připojit OBD (BT Classic)</button>
         <button class="btn btn-ok btn-sm" id="btnOffSim" onclick="toggleOffroadSim()">🧪 Spustit Offroad Simulátor</button>
+        <button class="btn btn-sm" onclick="scanFdcm4Lo()">🔍 Sken FDCM (4LO)</button>
         <label class="row" style="font-size:12px;margin-left:auto;cursor:pointer">
           <input type="checkbox" id="extCanPoll" style="width:auto">
           <span data-i18n="off_ext_can">Číst TCM / FDCM (CAN-C)</span>
@@ -1633,16 +1634,19 @@ function sendOBD(cmd, timeout=1600){
 }
 
 async function initELM(){
-  termLog('> Inicializuji ELM327 (CAN-C 500kbps ATSP6)...');
-  for(const c of ['ATZ','ATE0','ATL0','ATS0','ATSP6','ATSH7DF']){
+  termLog('> Inicializuji ELM327 v2.2 (CAN-C 500kbps ATSP6)...');
+  for(const c of ['ATZ','ATE0','ATL0','ATS0','ATAT1','ATSP6','ATSH7DF']){
     if(!obdConnected) break;
-    await sendOBD(c, c==='ATZ' ? 2500 : 1400);
+    await sendOBD(c, c==='ATZ' ? 2500 : 1500);
   }
-  if(obdConnected) await sendOBD('0100', 3000);
+  if(obdConnected) await sendOBD('01001', 3000);
 }
 
 function parseHexBytes(resp, prefix){
-  const clean = resp.replace(/[^0-9A-Fa-f]/g,'').toUpperCase();
+  if(!resp) return null;
+  // Strip ISO-TP multi-frame indices like "0:", "1:", "2:", "3:" before stripping non-hex
+  let stripped = resp.replace(/\b[0-9A-Fa-f]:/g, '');
+  const clean = stripped.replace(/[^0-9A-Fa-f]/g,'').toUpperCase();
   const idx = clean.indexOf(prefix);
   if(idx === -1) return null;
   const sub = clean.slice(idx + prefix.length);
@@ -1660,17 +1664,16 @@ function startPolling(){
 async function runPollCycle(){
   if(!obdConnected || !pollingActive) return;
   try{
-    const vStr = await sendOBD('ATRV', 900);
+    const vStr = await sendOBD('ATRV', 1200);
     const vm = vStr.match(/(\d+\.\d+)/); if(vm) liveData.volt = parseFloat(vm[1]);
-    let b = parseHexBytes(await sendOBD('0105',900), '4105'); if(b && b.length>=1) liveData.coolant = b[0] - 40;
-    b = parseHexBytes(await sendOBD('010C',900), '410C'); if(b && b.length>=2) liveData.rpm = ((b[0]*256)+b[1])/4;
-    b = parseHexBytes(await sendOBD('010D',900), '410D'); if(b && b.length>=1){ const sf = state.config.speedCorr ? ((TIRES[state.config.tire]||TIRES['245/65 R17']).factor) : 1; liveData.speed = Math.round(b[0] * sf); }
-    b = parseHexBytes(await sendOBD('0123',900), '4123'); if(b && b.length>=2) liveData.rail = (((b[0]*256)+b[1])*10)/100;
-    b = parseHexBytes(await sendOBD('010B',900), '410B'); if(b && b.length>=1) liveData.boost = Math.max(0, (b[0] - 100)/100);
-    b = parseHexBytes(await sendOBD('0104',900), '4104'); if(b && b.length>=1) liveData.load = (b[0]*100)/255;
-    b = parseHexBytes(await sendOBD('010F',900), '410F'); if(b && b.length>=1) liveData.iat = b[0] - 40;
-    b = parseHexBytes(await sendOBD('012C',900), '412C'); if(b && b.length>=1) liveData.egr = (b[0]*100)/255;
-    b = parseHexBytes(await sendOBD('013C',900), '413C'); if(b && b.length>=2) liveData.dpf = (((b[0]*256)+b[1])/10) - 40;
+    let b = parseHexBytes(await sendOBD('01051',1200), '4105'); if(b && b.length>=1) liveData.coolant = b[0] - 40;
+    b = parseHexBytes(await sendOBD('010C1',1200), '410C'); if(b && b.length>=2) liveData.rpm = ((b[0]*256)+b[1])/4;
+    b = parseHexBytes(await sendOBD('010D1',1200), '410D'); if(b && b.length>=1){ const sf = state.config.speedCorr ? ((TIRES[state.config.tire]||TIRES['245/65 R17']).factor) : 1; liveData.speed = Math.round(b[0] * sf); }
+    b = parseHexBytes(await sendOBD('01231',1200), '4123'); if(b && b.length>=2) liveData.rail = (((b[0]*256)+b[1])*10)/100;
+    b = parseHexBytes(await sendOBD('010B1',1200), '410B'); if(b && b.length>=1) liveData.boost = Math.max(0, (b[0] - 100)/100);
+    b = parseHexBytes(await sendOBD('01041',1200), '4104'); if(b && b.length>=1) liveData.load = (b[0]*100)/255;
+    b = parseHexBytes(await sendOBD('010F1',1200), '410F'); if(b && b.length>=1) liveData.iat = b[0] - 40;
+    b = parseHexBytes(await sendOBD('013C1',1200), '413C'); if(b && b.length>=2) liveData.dpf = (((b[0]*256)+b[1])/10) - 40;
     if(document.getElementById('extCanPoll')?.checked){
       await pollExtendedDrivetrain();
     }
@@ -1678,7 +1681,7 @@ async function runPollCycle(){
     renderOffroad();
   }catch{}
   if(obdConnected && pollingActive){
-    pollTimer = setTimeout(runPollCycle, 400);
+    pollTimer = setTimeout(runPollCycle, 250);
   }
 }
 
@@ -1797,40 +1800,71 @@ async function clearDTCs(){
 let offSimRunning = false, offSimTimer = null, extPollTick = 0;
 
 async function pollExtendedDrivetrain(){
-  // Poll TCM (7E1) & FDCM (740) every 2nd cycle to keep main ECM loop snappy
+  // Poll TCM (7E1) & FDCM (740) every 3rd cycle to keep main ECM loop fast and rock-solid
   extPollTick++;
-  if(extPollTick % 2 !== 0) return;
+  if(extPollTick % 3 !== 0) return;
   try{
     const engKey = state.config.engine || '3.0_crd';
     const is545 = (engKey === '4.7_v8' || engKey === '5.7_hemi');
     // 1. Transmission oil temp from TCM (CAN ID 7E1)
-    await sendOBD('ATSH7E1', 500);
-    const tResp = await sendOBD(is545 ? '2101' : '2130', 900);
-    const tb = parseHexBytes(tResp, is545 ? '6101' : '6130');
-    if(tb && tb.length >= 2){
-      const rawT = is545 ? (tb[1] - 40) : (tb[0] - 40);
-      if(rawT > -30 && rawT < 160) liveData.transTemp = rawT;
-    }
-    // 2. FDCM (Final Drive Control Module - ELSD & NV245) on CAN-C (740)
-    const drv = DRIVES[state.config.drive] || DRIVES['qd2'];
-    if(drv.tcase){
-      await sendOBD('ATSH740', 500);
-      const fResp = await sendOBD('2101', 900);
-      const fb = parseHexBytes(fResp, '6101');
-      if(fb && fb.length >= 3){
-        // Solenoid duty cycle bytes (0-255 -> 0-100%)
-        if(drv.elsd){
-          liveData.fDiffLock = Math.min(100, Math.round((fb[0] / 255) * 100));
-          liveData.rDiffLock = Math.min(100, Math.round((fb[1] / 255) * 100));
-        }
-        liveData.tcaseMode = (fb[2] & 0x04) ? '4LO' : ((fb[2] & 0x02) ? '4HI LOCK' : '4HI');
+    const hTcm = await sendOBD('ATSH7E1', 1000);
+    if(hTcm.includes('OK')){
+      const tResp = await sendOBD(is545 ? '2101' : '2130', 1800);
+      const tb = parseHexBytes(tResp, is545 ? '6101' : '6130');
+      if(is545 && tb && tb.length >= 2){
+        const rawT = tb[1] - 40;
+        if(rawT > -30 && rawT < 160) liveData.transTemp = rawT;
+      } else if(!is545 && tb && tb.length >= 12){
+        // Verified on Jeep XK 3.0 CRD NAG1 (W5A580): byte index 11 after 6130 = ATF temp + 40
+        const rawT = tb[11] - 40;
+        if(rawT > -30 && rawT < 160) liveData.transTemp = rawT;
       }
     }
-    // Restore standard OBD-II functional broadcast header
-    await sendOBD('ATSH7DF', 500);
-  }catch{
-    try{ await sendOBD('ATSH7DF', 500); }catch{}
+    // 2. FDCM (Final Drive Control Module - NV245 4LO & ELSD) on CAN-C (740)
+    const drv = DRIVES[state.config.drive] || DRIVES['qd2'];
+    if(drv.tcase){
+      const hFdcm = await sendOBD('ATSH740', 1000);
+      if(hFdcm.includes('OK')){
+        // Query FDCM status PID 2110 (2101 returns 7F2112 on XK FDCM)
+        const fResp = await sendOBD('2110', 1500);
+        const fb = parseHexBytes(fResp, '6110');
+        if(fb && fb.length >= 3){
+          if(drv.elsd){
+            liveData.fDiffLock = Math.min(100, Math.round((fb[0] / 255) * 100));
+            liveData.rDiffLock = Math.min(100, Math.round((fb[1] / 255) * 100));
+          }
+          liveData.tcaseMode = (fb[2] & 0x04) ? '4LO' : ((fb[2] & 0x02) ? '4HI LOCK' : '4HI');
+        }
+      }
+    }
+  }catch{}
+  // Always restore standard OBD-II functional broadcast header (retry once if needed)
+  try{
+    const r = await sendOBD('ATSH7DF', 1000);
+    if(!r.includes('OK')) await sendOBD('ATSH7DF', 1200);
+  }catch{}
+}
+
+async function scanFdcm4Lo(){
+  if(!obdConnected) return alert('Nejprve připojte OBD adaptér (Bluetooth Classic).');
+  pollingActive = false;
+  clearTimeout(pollTimer);
+  termLog('> === SKENUJI FDCM (740) PRO 4LO / ELSD ===');
+  await sendOBD('ATSH740', 1200);
+  const pids = ['2102','2103','2104','2105','2110','2111','2120','2130','2131','2140'];
+  const hits = [];
+  for(const pid of pids){
+    const r = await sendOBD(pid, 1500);
+    if(r && r.includes('61')) hits.push(pid + ' => ' + r);
   }
+  await sendOBD('ATSH7DF', 1200);
+  termLog('> === KONEC SKENU FDCM ===');
+  alert(hits.length ? ('Nalezené FDCM PIDy:
+' + hits.join('
+') + '
+
+Zkopírujte log v terminálu.') : 'Žádný z testovaných PIDů 21xx neodpověděl 61xx. Zkopírujte log z terminálu.');
+  startPolling();
 }
 
 function toggleOffroadSim(){
