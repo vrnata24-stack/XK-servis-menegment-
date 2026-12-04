@@ -1,0 +1,8 @@
+{
+  "appId": "cz.jeepxk.servis",
+  "appName": "Jeep XK Servis",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": true
+  }
+}
