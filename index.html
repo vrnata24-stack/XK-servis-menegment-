@@ -504,6 +504,13 @@ summary{font-weight:700;cursor:pointer;color:var(--accent)}
       <details><summary>🔥 Regenerace DPF v praxi</summary><p class="muted mt-8">Při teplotě spalin (PID 013C) nad 520 °C probíhá aktivní regenerace. Nechcípejte motor – jeďte 15 minut plynule kolem 2 000–2 500 ot./min (ideálně 3.–4. stupeň), dokud teplota neklesne pod 400 °C.</p></details>
       <details><summary>⚠️ Typické závady OM642 (Swirl motor & chladič oleje)</summary><p class="muted mt-8">1) Únik oleje z těsnění chladiče oleje ve "V" motoru (fialová Viton těsnění). 2) Olej z odvětrání klikovky (PCV) kapající z oranžového těsnění sání turba přímo na servomotor vířivých klapek (SWIRL / P2015).</p></details>
     </div>
+
+    <div class="card mt-16">
+      <h2>⚖️ O aplikaci, bezpečnost & ochrana soukromí</h2>
+      <p class="muted"><strong>Bezpečnostní upozornění:</strong> Neobsluhujte aplikaci během řízení. Všechny servisní postupy, utahovací momenty a diagnostické údaje mají informativní charakter – při jakýchkoliv pochybnostech postupujte podle oficiálního dílenského manuálu výrobce. Autor nenese odpovědnost za škody způsobené nesprávným použitím.</p>
+      <p class="muted mt-8"><strong>Ochrana soukromí (100% Offline):</strong> Aplikace neshromažďuje, neodesílá ani nesdílí žádná osobní data. Servisní knížka i nastavení vozu jsou uloženy výhradně lokálně v paměti vašeho zařízení. Oprávnění Bluetooth slouží pouze ke komunikaci s OBD-II adaptérem.</p>
+      <p class="muted mt-8"><strong>Ochranné známky:</strong> Nezávislá aplikace třetí strany. Názvy Jeep®, Commander, Grand Cherokee a Mopar® jsou ochrannými známkami společnosti FCA US LLC / Stellantis a jsou použity výhradně k popisu kompatibility.</p>
+    </div>
   </section>
 </main>
 
@@ -753,21 +760,18 @@ const DEFAULT_CONFIG = {
   model: 'xk',
   engine: '3.0_crd',
   drive: 'qd2',
-  tire: '245/75 R17',
-  speedCorr: true,
-  susp: 'EFS Elite 2" Lift',
-  name: 'Expediční XK • Light Khaki'
+  tire: '245/65 R17',
+  speedCorr: false,
+  susp: 'Sériový podvozek',
+  name: 'Commander XK / Grand Cherokee WK'
 };
 
 let state = JSON.parse(localStorage.getItem('jeep_xk_state_v3') || 'null') || {
-  odo: 248500,
+  odo: 180000,
   plan: 'B',
   config: DEFAULT_CONFIG,
   items: null,
-  logs: [
-    { id:1, date:'2026-06-15', km:242000, cat:'Olej & Filtry', cost:3450, title:'Výměna oleje OM642 + vzduchový filtr', note:'9,5 l 5W-30 MB 229.51, filtr Mann' },
-    { id:2, date:'2026-03-10', km:238000, cat:'Brzdy & Podvozek', cost:4800, title:'Přední brzdové destičky + vyčištění třmenů', note:'Vodící čepy promazány silikonem' }
-  ]
+  logs: []
 };
 if(!state.config) state.config = { ...DEFAULT_CONFIG };
 if(state.config.speedCorr === undefined) state.config.speedCorr = true;

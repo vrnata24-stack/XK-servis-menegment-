@@ -1,7 +1,7 @@
 {
-  "name": "jeep-xk-servis",
-  "version": "2.1.0",
-  "description": "Jeep Commander XK & Grand Cherokee WK/WH \u2013 Servis, OBD-II Bluetooth Classic & Offroad",
+  "name": "xkwk-servis-obd",
+  "version": "2.3.0",
+  "description": "Servisn\u00ed aplikace, OBD-II Bluetooth Classic diagnostika a Offroad m\u00f3d pro platformu XK / WK-WH",
   "scripts": {
     "cap:sync": "npx cap sync android"
   },

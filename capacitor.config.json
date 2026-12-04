@@ -1,6 +1,6 @@
 {
-  "appId": "cz.jeepxk.servis",
-  "appName": "Jeep XK Servis",
+  "appId": "cz.xkwk.servisobd",
+  "appName": "XK/WK Servis & OBD",
   "webDir": "www",
   "android": {
     "allowMixedContent": true
