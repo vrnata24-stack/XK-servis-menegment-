@@ -248,145 +248,167 @@ summary{font-weight:700;cursor:pointer;color:var(--accent)}
     </div>
   </section>
 
-  <!-- 2B. OFFROAD MODE (2D DRIVETRAIN & TEMPS) -->
+  <!-- 2B. OFFROAD MODE (SIDE PROFILE, LIFT/TIRES, ENGINE/TRANS TEMPS & INCLINOMETER) -->
   <section id="tab-offroad" class="tab-panel">
     <div class="card">
       <div class="row between mb-8">
-        <h2 style="margin:0" data-i18n="off_title">⛰️ Offroad mód – Pohon 4x4 & Teploty</h2>
-        <span id="offDriveBadge" class="pill warn">Quadra-Drive II</span>
+        <h2 style="margin:0">⛰️ Offroad profil – Jeep Commander XK</h2>
+        <span id="offGeomBadge" class="pill warn">OEM 0" • 750 mm</span>
       </div>
-      <div class="row">
-        <button class="btn btn-primary btn-sm" onclick="connectBtClassic()">🔵 Připojit OBD (BT Classic)</button>
-        <button class="btn btn-ok btn-sm" id="btnOffSim" onclick="toggleOffroadSim()">🧪 Spustit Offroad Simulátor</button>
-        <button class="btn btn-sm" onclick="scanFdcm4Lo()">🔍 Sken FDCM (4LO)</button>
-        <label class="row" style="font-size:12px;margin-left:auto;cursor:pointer">
-          <input type="checkbox" id="extCanPoll" style="width:auto">
-          <span data-i18n="off_ext_can">Číst TCM / FDCM (CAN-C)</span>
-        </label>
+      <p class="muted mb-8">Boční profil vozu s teplotami motoru a převodovky, přepočtem úhlů a brodivosti podle liftu a pneumatik a náklonoměrem ze senzorů telefonu.</p>
+
+      <div class="grid grid-2 mt-8">
+        <div>
+          <label class="muted">Lift podvozku (výška zvednutí):</label>
+          <select id="offLiftSelect" onchange="onOffroadGeomChange()" style="margin-top:4px">
+            <option value="0">0" – Série (tovární výška)</option>
+            <option value="1">1" (+25 mm)</option>
+            <option value="1.5">1,5" (+38 mm)</option>
+            <option value="2">2" (+51 mm • běžný lift XK)</option>
+            <option value="2.5">2,5" (+64 mm)</option>
+            <option value="3">3" (+76 mm)</option>
+            <option value="4">4" (+102 mm)</option>
+          </select>
+        </div>
+        <div>
+          <label class="muted">Rozměr pneumatik:</label>
+          <select id="offTireSelect" onchange="onOffroadGeomChange()" style="margin-top:4px"></select>
+        </div>
       </div>
-      <div class="row mt-8">
-        <select id="offSimScenario" onchange="applyOffroadSimScenario()" style="flex:1">
-          <option value="road_4hi">Scénář 1: Silnice / polní cesta (4HI – vše odemčeno)</option>
-          <option value="mud_rear">Scénář 2: Bláto / prokluz (Zadní ELSD sepnuto 85 %)</option>
-          <option value="rock_4lo">Scénář 3: Těžký terén 4LO (Přední + Zadní ELSD 100 % + LOCK)</option>
-          <option value="sand_hot">Scénář 4: Písek / prudké stoupání (Přehřívání převodovky 116 °C!)</option>
-          <option value="winter">Scénář 5: Zimní kluzký povrch (Studený motor, Zadní ELSD 40 %)</option>
-        </select>
+
+      <div class="row mt-12" style="padding-top:10px;border-top:1px solid var(--border);justify-content:space-between">
+        <div class="muted" id="offObdStatusHint">OBD spojení se spravuje na záložce <strong>OBD Live</strong> a zůstává aktivní při přepínání oken.</div>
+        <div class="row">
+          <button class="btn btn-primary btn-sm" id="btnTiltToggle" onclick="toggleTiltSensor()">📐 Zapnout senzory náklonu</button>
+          <button class="btn btn-sm" onclick="calibrateTilt()">🎯 Kalibrovat (0°)</button>
+          <button class="btn btn-sm" onclick="resetTiltCal()">↺ Reset kalibrace</button>
+        </div>
       </div>
     </div>
-
-<div id="lowRangeBanner" class="alert-box info mt-12" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:0">
-  <div>
-    <strong id="lowRangeTitle">⚙️ REDUKČNÍ PŘEVODOVKA: ODPOJENA (4HI)</strong>
-    <div class="muted" id="lowRangeSub">Přímý převod 1:1 • Režim silnice / běžný pohon 4x4</div>
-  </div>
-  <span id="lowRangePill" class="pill">ODPOJENA</span>
-</div>
 
     <div id="offroadAlerts" class="mt-12"></div>
 
     <div class="card mt-12">
       <div class="offroad-wrap">
-        <svg id="offroadSvg" class="offroad-svg" viewBox="0 0 360 490" xmlns="http://www.w3.org/2000/svg">
-          <!-- Vehicle boxy silhouette -->
-          <rect x="64" y="20" width="232" height="450" rx="34" fill="#131e31" stroke="#334155" stroke-width="2.5" stroke-dasharray="6 4"/>
-          <text x="180" y="42" text-anchor="middle" fill="#64748b" font-size="11" font-weight="700" letter-spacing="1.5" id="svgModelLbl">JEEP COMMANDER XK</text>
+        <svg id="offroadSideSvg" class="offroad-svg" style="max-width:440px" viewBox="0 0 440 275" xmlns="http://www.w3.org/2000/svg">
+          <!-- Ground line -->
+          <line x1="16" y1="228" x2="424" y2="228" stroke="#475569" stroke-width="2.5"/>
 
-          <!-- FRONT AXLE & HALF-SHAFTS -->
-          <g id="svgFrontAxleGroup">
-            <line id="svgFrontShaftL" x1="58" y1="125" x2="152" y2="125" stroke="#475569" stroke-width="8" stroke-linecap="round"/>
-            <line id="svgFrontShaftR" x1="208" y1="125" x2="302" y2="125" stroke="#475569" stroke-width="8" stroke-linecap="round"/>
+          <!-- Wading depth water level & shaded zone -->
+          <rect id="svgWaterZone" x="16" y="182" width="408" height="46" fill="rgba(56,189,248,0.14)"/>
+          <line id="svgWaterLine" x1="16" y1="182" x2="424" y2="182" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="6 4"/>
+          <text id="svgWaterTxt" x="220" y="176" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="800">BRODIVOST: 50 cm</text>
+
+          <!-- Approach angle line (front bumper to ground contact) -->
+          <line id="svgAppLine" x1="366" y1="158" x2="338" y2="228" stroke="#10b981" stroke-width="2" stroke-dasharray="4 3"/>
+          <text id="svgAppTxt" x="382" y="148" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="800">NÁJEZD 34°</text>
+
+          <!-- Departure angle line (rear bumper to ground contact) -->
+          <line id="svgDepLine" x1="66" y1="158" x2="96" y2="228" stroke="#10b981" stroke-width="2" stroke-dasharray="4 3"/>
+          <text id="svgDepTxt" x="56" y="148" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="800">ODJEZD 27°</text>
+
+          <!-- Breakover angle indicator under belly -->
+          <path id="svgBreakPath" d="M 122 228 L 216 178 L 310 228" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-dasharray="4 3"/>
+          <text id="svgBreakTxt" x="216" y="170" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-weight="800">PŘECHOD 20°</text>
+
+          <!-- Boxy Jeep Commander XK side body silhouette (moves vertically with lift) -->
+          <g id="svgSideBodyGroup" transform="translate(0, 0)">
+            <path d="M 66 156 L 68 112 L 106 106 L 134 64 L 292 64 L 316 108 L 368 118 L 372 156 L 340 156 A 42 42 0 0 0 256 156 L 174 156 A 42 42 0 0 0 90 156 Z"
+                  fill="#172338" stroke="#94a3b8" stroke-width="2.4" stroke-linejoin="round"/>
+            <!-- Windows -->
+            <path d="M 142 72 L 188 72 L 188 106 L 116 106 Z" fill="#0b1220" stroke="#475569" stroke-width="1.5"/>
+            <rect x="195" y="72" width="54" height="34" fill="#0b1220" stroke="#475569" stroke-width="1.5"/>
+            <path d="M 256 72 L 287 72 L 306 106 L 256 106 Z" fill="#0b1220" stroke="#475569" stroke-width="1.5"/>
+
+            <!-- See-through ENGINE block -->
+            <g id="svgSideEngGroup">
+              <rect id="svgSideEngRect" x="252" y="114" width="66" height="36" rx="7" fill="rgba(16,185,129,0.16)" stroke="#10b981" stroke-width="2"/>
+              <text x="285" y="126" text-anchor="middle" fill="#cbd5e1" font-size="8.5" font-weight="700" id="svgSideEngLbl">MOTOR</text>
+              <text x="285" y="142" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="800" id="svgSideEngTemp">88 °C</text>
+            </g>
+
+            <!-- See-through TRANSMISSION block -->
+            <g id="svgSideTrGroup">
+              <rect id="svgSideTrRect" x="182" y="116" width="64" height="34" rx="7" fill="rgba(56,189,248,0.16)" stroke="#10b981" stroke-width="2"/>
+              <text x="214" y="128" text-anchor="middle" fill="#cbd5e1" font-size="8.5" font-weight="700" id="svgSideTrLbl">PŘEVOD.</text>
+              <text x="214" y="143" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="800" id="svgSideTrTemp">78 °C</text>
+            </g>
           </g>
 
-          <!-- REAR SOLID AXLE -->
-          <line id="svgRearShaftL" x1="58" y1="380" x2="152" y2="380" stroke="#475569" stroke-width="10" stroke-linecap="round"/>
-          <line id="svgRearShaftR" x1="208" y1="380" x2="302" y2="380" stroke="#475569" stroke-width="10" stroke-linecap="round"/>
-
-          <!-- DRIVESHAFTS (Front & Rear Propshafts) -->
-          <line id="svgFrontProp" x1="180" y1="150" x2="180" y2="275" stroke="#475569" stroke-width="7"/>
-          <line id="svgRearProp" x1="180" y1="305" x2="180" y2="355" stroke="#475569" stroke-width="8"/>
-
-          <!-- 4 WHEELS -->
-          <g id="svgWheelFL">
-            <rect x="18" y="84" width="42" height="82" rx="10" fill="#0f172a" stroke="#64748b" stroke-width="3"/>
-            <line x1="25" y1="100" x2="53" y2="100" stroke="#334155" stroke-width="3"/>
-            <line x1="25" y1="116" x2="53" y2="116" stroke="#334155" stroke-width="3"/>
-            <line x1="25" y1="132" x2="53" y2="132" stroke="#334155" stroke-width="3"/>
-            <line x1="25" y1="148" x2="53" y2="148" stroke="#334155" stroke-width="3"/>
-          </g>
-          <g id="svgWheelFR">
-            <rect x="300" y="84" width="42" height="82" rx="10" fill="#0f172a" stroke="#64748b" stroke-width="3"/>
-            <line x1="307" y1="100" x2="335" y2="100" stroke="#334155" stroke-width="3"/>
-            <line x1="307" y1="116" x2="335" y2="116" stroke="#334155" stroke-width="3"/>
-            <line x1="307" y1="132" x2="335" y2="132" stroke="#334155" stroke-width="3"/>
-            <line x1="307" y1="148" x2="335" y2="148" stroke="#334155" stroke-width="3"/>
-          </g>
-          <g id="svgWheelRL">
-            <rect x="18" y="339" width="42" height="82" rx="10" fill="#0f172a" stroke="#64748b" stroke-width="3"/>
-            <line x1="25" y1="355" x2="53" y2="355" stroke="#334155" stroke-width="3"/>
-            <line x1="25" y1="371" x2="53" y2="371" stroke="#334155" stroke-width="3"/>
-            <line x1="25" y1="387" x2="53" y2="387" stroke="#334155" stroke-width="3"/>
-            <line x1="25" y1="403" x2="53" y2="403" stroke="#334155" stroke-width="3"/>
-          </g>
-          <g id="svgWheelRR">
-            <rect x="300" y="339" width="42" height="82" rx="10" fill="#0f172a" stroke="#64748b" stroke-width="3"/>
-            <line x1="307" y1="355" x2="335" y2="355" stroke="#334155" stroke-width="3"/>
-            <line x1="307" y1="371" x2="335" y2="371" stroke="#334155" stroke-width="3"/>
-            <line x1="307" y1="387" x2="335" y2="387" stroke="#334155" stroke-width="3"/>
-            <line x1="307" y1="403" x2="335" y2="403" stroke="#334155" stroke-width="3"/>
+          <!-- Rear Wheel (radius scales slightly with tire size) -->
+          <g id="svgSideWheelR">
+            <circle id="svgSideTireR" cx="132" cy="188" r="40" fill="#0f172a" stroke="#f8fafc" stroke-width="3"/>
+            <circle id="svgSideRimR" cx="132" cy="188" r="20" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/>
+            <circle cx="132" cy="188" r="6" fill="#f59e0b"/>
           </g>
 
-          <!-- ENGINE BLOCK (MOTOR) -->
-          <g id="svgEngineGroup">
-            <rect id="svgEngineBox" x="122" y="54" width="116" height="54" rx="10" fill="#1e293b" stroke="#10b981" stroke-width="3"/>
-            <text x="180" y="73" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700" id="svgEngLbl">MOTOR</text>
-            <text x="180" y="96" text-anchor="middle" fill="#f8fafc" font-size="18" font-weight="800" id="svgEngTemp">88 °C</text>
-          </g>
-
-          <!-- FRONT DIFFERENTIAL (C200F) -->
-          <g id="svgFrontDiffGroup">
-            <circle id="svgFrontDiffCirc" cx="180" cy="134" r="24" fill="#1e293b" stroke="#10b981" stroke-width="3.5"/>
-            <text x="180" y="131" text-anchor="middle" fill="#f8fafc" font-size="10" font-weight="800" id="svgFDiffIcon">🔓</text>
-            <text x="180" y="145" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="800" id="svgFDiffPct">0%</text>
-            <rect id="svgFDiffBadgeBg" x="108" y="162" width="144" height="20" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
-            <text x="180" y="176" text-anchor="middle" fill="#34d399" font-size="10" font-weight="800" id="svgFDiffTxt">PŘEDNÍ DIFF: ODEMČENO</text>
-          </g>
-
-          <!-- TRANSMISSION (PŘEVODOVKA) -->
-          <g id="svgTransGroup">
-            <rect id="svgTransBox" x="128" y="196" width="104" height="58" rx="10" fill="#1e293b" stroke="#10b981" stroke-width="3"/>
-            <text x="180" y="216" text-anchor="middle" fill="#94a3b8" font-size="10" font-weight="700" id="svgTransLbl">PŘEVODOVKA</text>
-            <text x="180" y="240" text-anchor="middle" fill="#f8fafc" font-size="18" font-weight="800" id="svgTransTemp">78 °C</text>
-          </g>
-
-          <!-- TRANSFER CASE (ROZVODOVKA NV245) -->
-          <g id="svgTcaseGroup">
-            <rect id="svgTcaseBox" x="136" y="268" width="88" height="44" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="2.5"/>
-            <text x="180" y="285" text-anchor="middle" fill="#94a3b8" font-size="9" font-weight="700" id="svgTcaseLbl">NV245</text>
-            <text x="180" y="302" text-anchor="middle" fill="#38bdf8" font-size="13" font-weight="800" id="svgTcaseMode">4HI</text>
-          </g>
-
-          <!-- REAR DIFFERENTIAL (C213R) -->
-          <g id="svgRearDiffGroup">
-            <circle id="svgRearDiffCirc" cx="180" cy="380" r="26" fill="#1e293b" stroke="#10b981" stroke-width="3.5"/>
-            <text x="180" y="377" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="800" id="svgRDiffIcon">🔓</text>
-            <text x="180" y="392" text-anchor="middle" fill="#cbd5e1" font-size="10" font-weight="800" id="svgRDiffPct">0%</text>
-            <rect id="svgRDiffBadgeBg" x="108" y="414" width="144" height="22" rx="11" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
-            <text x="180" y="429" text-anchor="middle" fill="#34d399" font-size="10" font-weight="800" id="svgRDiffTxt">ZADNÍ DIFF: ODEMČENO</text>
+          <!-- Front Wheel -->
+          <g id="svgSideWheelF">
+            <circle id="svgSideTireF" cx="298" cy="188" r="40" fill="#0f172a" stroke="#f8fafc" stroke-width="3"/>
+            <circle id="svgSideRimF" cx="298" cy="188" r="20" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/>
+            <circle cx="298" cy="188" r="6" fill="#f59e0b"/>
           </g>
         </svg>
 
         <div class="spec-grid mt-12" style="width:100%">
-          <div class="spec-box"><span data-i18n="off_eng_t">Teplota motoru</span><strong id="offCardEng">88 °C</strong></div>
-          <div class="spec-box"><span data-i18n="off_tr_t">Teplota převodovky</span><strong id="offCardTrans">78 °C</strong></div>
-          <div class="spec-box"><span data-i18n="off_f_elsd">Přední uzávěrka ELSD</span><strong id="offCardFDiff">Odemčeno (0 %)</strong></div>
-          <div class="spec-box"><span data-i18n="off_r_elsd">Zadní uzávěrka ELSD</span><strong id="offCardRDiff">Odemčeno (0 %)</strong></div>
+          <div class="spec-box"><span>Brodivost (odhad)</span><strong id="offValWade" style="color:#38bdf8">50 cm</strong></div>
+          <div class="spec-box"><span>Nájezdový úhel</span><strong id="offValApp" style="color:#34d399">34,0°</strong></div>
+          <div class="spec-box"><span>Přechodový úhel</span><strong id="offValBreak" style="color:#fbbf24">20,0°</strong></div>
+          <div class="spec-box"><span>Odjezdový úhel</span><strong id="offValDep" style="color:#34d399">27,0°</strong></div>
+          <div class="spec-box"><span>Motor / Převodovka</span><strong id="offValTemps">88 °C / 78 °C</strong></div>
+          <div class="spec-box"><span>Podložky / Rozchod</span><strong id="offValSpacer">0 mm (+0 mm)</strong></div>
         </div>
       </div>
 
-      <div class="alert-box info mt-12" id="offInfoNote" style="margin-bottom:0">
-        <strong>ℹ️ OBD-II CAN-C (TCM / FDCM):</strong> Teplotu motoru (PID <code>0105</code>) čte každý ELM327 adaptér. Teplotu převodovky (TCM <code>7E1</code>) a stav ELSD uzávěrek (FDCM <code>740</code>) čte aplikace přes přepínání hlaviček <code>ATSH</code> (vyžaduje kvalitní BLE adaptér, např. Vgate iCar Pro / OBDLink). Pro testování bez auta použijte Offroad Simulátor.
+      <div class="alert-box info mt-12" style="margin-bottom:0">
+        <strong>ℹ️ Orientační výpočet geometrie a teplot:</strong> Hodnoty brodivosti a úhlů vycházejí ze sériové geometrie Commanderu XK (nájezd 34°, výjezd/odjezd 27°, přechod 20°) a přepočítávají se podle zvoleného liftu a průměru pneumatik. Teplota motoru se čte přes OBD-II (PID <code>0105</code>) nebo simulátor, teplota převodovky se zobrazuje ze záznamu/simulátoru.
       </div>
+    </div>
+
+    <div class="card mt-16">
+      <div class="row between mb-8">
+        <h2 style="margin:0">📐 Náklonoměr ze senzorů telefonu</h2>
+        <span id="tiltStatusPill" class="pill">Režim: AUTO • Vypnuto</span>
+      </div>
+
+      <div class="row mb-8" style="gap:8px">
+        <button class="btn btn-sm btn-primary" id="btnCalAuto" onclick="setTiltCalMode('auto')">⚡ Auto kalibrace (natočením na 0°)</button>
+        <button class="btn btn-sm" id="btnCalManual" onclick="setTiltCalMode('manual')">🎛️ Ruční kalibrace (přesný offset)</button>
+      </div>
+
+      <div id="tiltManualPanel" style="display:none;background:#0f172a;border:1px solid var(--accent);border-radius:12px;padding:12px;margin-bottom:12px">
+        <div class="muted mb-8">Ruční korekce nulového bodu (např. při uchycení na zrcátku nebo známém sklonu podkladu v °):</div>
+        <div class="grid grid-2">
+          <div>
+            <label class="muted">Ruční offset bočního náklonu (°):</label>
+            <input type="number" id="tiltManRollInput" step="0.5" value="0" onchange="applyManualTiltInputs()" style="margin-top:4px">
+          </div>
+          <div>
+            <label class="muted">Ruční offset podélného sklonu (°):</label>
+            <input type="number" id="tiltManPitchInput" step="0.5" value="0" onchange="applyManualTiltInputs()" style="margin-top:4px">
+          </div>
+        </div>
+        <div class="row mt-8">
+          <button class="btn btn-sm btn-ok" onclick="captureCurrentAsManualOffset()">📌 Načíst aktuální polohu senzoru</button>
+          <button class="btn btn-sm" onclick="applyManualTiltInputs()">💾 Použít ruční hodnoty</button>
+        </div>
+      </div>
+
+      <div class="grid grid-2">
+        <div style="background:#0f172a;border:1px solid var(--border);border-radius:12px;padding:12px">
+          <div class="gauge-lbl">Boční náklon (levý / pravý bok)</div>
+          <div class="gauge-val" id="tiltRollVal" style="color:#34d399">0,0°</div>
+          <div class="muted" id="tiltRollDir">Rovina</div>
+          <div class="progress mt-8"><div id="tiltRollBar" class="progress-bar bg-ok" style="width:0%;margin-left:50%"></div></div>
+        </div>
+        <div style="background:#0f172a;border:1px solid var(--border);border-radius:12px;padding:12px">
+          <div class="gauge-lbl">Podélný sklon (stoupání / klesání)</div>
+          <div class="gauge-val" id="tiltPitchVal" style="color:#38bdf8">0,0°</div>
+          <div class="muted" id="tiltPitchDir">Rovina</div>
+          <div class="progress mt-8"><div id="tiltPitchBar" class="progress-bar bg-ok" style="width:0%;margin-left:50%"></div></div>
+        </div>
+      </div>
+      <p class="muted mt-8" id="tiltSensorHint">Při uchycení na zrcátku zapněte senzory, natočte telefon do vodorovné polohy a stiskněte <strong>Kalibrovat (0°)</strong> (v režimu Auto), nebo zadejte přesný úhel v <strong>Ruční kalibraci</strong>.</p>
     </div>
   </section>
 
@@ -591,21 +613,79 @@ summary{font-weight:700;cursor:pointer;color:var(--accent)}
     <div class="mt-8">
       <label class="muted">Rozměr pneumatik (automatická korekce rychlosti OBD):</label>
       <select id="cfgTire" style="margin-top:4px">
-        <option value="245/65 R17">245/65 R17 (Tovární OEM • 0,0 %)</option>
-        <option value="245/60 R18">245/60 R18 (Volitelný OEM • +0,1 %)</option>
-        <option value="235/70 R17">235/70 R17 (Zimní / řetězy • +1,4 %)</option>
-        <option value="245/70 R17">245/70 R17 (Mírné A/T • +3,3 %)</option>
-        <option value="235/75 R17">235/75 R17 (Úzké off-road • +4,5 %)</option>
-        <option value="245/75 R17">245/75 R17 (Expediční 31,5" • +6,5 %)</option>
-        <option value="245/70 R18">245/70 R18 (18" ekvivalent 31,5" • +6,7 %)</option>
-        <option value="265/65 R18">265/65 R18 (Široké 18" 31,6" • +6,9 %)</option>
-        <option value="255/70 R18">255/70 R18 (32,1" s liftem • +8,5 %)</option>
-        <option value="255/45 R20">255/45 R20 (WK/WH SRT8 OEM • -1,8 %)</option>
+<option value="225/75 R16">225/75 R16 (16" Úzké AT • -0,8 %)</option>
+<option value="235/70 R16">235/70 R16 (16" Silniční/Zima • -2,0 %)</option>
+<option value="245/70 R16">245/70 R16 (16" Univerzální • -0,1 %)</option>
+<option value="245/75 R16">245/75 R16 (16" Terénní AT • +3,2 %)</option>
+<option value="265/70 R16">265/70 R16 (16" Široké AT • +3,6 %)</option>
+<option value="265/75 R16">265/75 R16 (16" Off-road 31,6" • +7,1 %)</option>
+<option value="285/75 R16">285/75 R16 (16" Expedice 32,8" • +11,1 %)</option>
+<option value="225/65 R17">225/65 R17 (17" Úzké OEM+ • -3,5 %)</option>
+<option value="235/65 R17">235/65 R17 (17" Silnice/Zima • -1,7 %)</option>
+<option value="235/70 R17">235/70 R17 (17" Zimní / řetězy • +1,4 %)</option>
+<option value="235/75 R17">235/75 R17 (17" Úzké off-road • +4,5 %)</option>
+<option value="245/65 R17">245/65 R17 (Tovární OEM • 0,0 %)</option>
+<option value="245/70 R17">245/70 R17 (17" Mírné A/T • +3,3 %)</option>
+<option value="245/75 R17">245/75 R17 (17" Expediční 31,5" • +6,5 %)</option>
+<option value="255/65 R17">255/65 R17 (17" Širší OEM+ • +1,7 %)</option>
+<option value="255/70 R17">255/70 R17 (17" Terénní 31,1" • +5,1 %)</option>
+<option value="255/75 R17">255/75 R17 (17" Off-road 32,1" • +8,5 %)</option>
+<option value="265/65 R17">265/65 R17 (17" Široké AT 30,6" • +3,5 %)</option>
+<option value="265/70 R17">265/70 R17 (17" Terénní 31,6" • +7,0 %)</option>
+<option value="275/70 R17">275/70 R17 (17" Off-road 32,2" • +8,9 %)</option>
+<option value="285/70 R17">285/70 R17 (17" Terénní 32,7" • +10,7 %)</option>
+<option value="235/60 R18">235/60 R18 (18" Zimní/Silnice • -1,5 %)</option>
+<option value="245/60 R18">245/60 R18 (Volitelný OEM • +0,1 %)</option>
+<option value="245/65 R18">245/65 R18 (18" Cestovní AT • +3,4 %)</option>
+<option value="245/70 R18">245/70 R18 (18" Ekvivalent 31,5" • +6,7 %)</option>
+<option value="255/55 R18">255/55 R18 (18" Silniční • -1,7 %)</option>
+<option value="255/60 R18">255/60 R18 (18" Silnice/AT • +1,7 %)</option>
+<option value="255/65 R18">255/65 R18 (18" Terénní 31,1" • +5,1 %)</option>
+<option value="255/70 R18">255/70 R18 (18" Lift 32,1" • +8,5 %)</option>
+<option value="265/60 R18">265/60 R18 (18" Široké 30,5" • +3,3 %)</option>
+<option value="265/65 R18">265/65 R18 (18" Široké 31,6" • +6,9 %)</option>
+<option value="275/65 R18">275/65 R18 (18" Terénní 32,1" • +8,6 %)</option>
+<option value="285/60 R18">285/60 R18 (18" Široké 31,5" • +6,5 %)</option>
+<option value="285/65 R18">285/65 R18 (18" Off-road 32,6" • +10,3 %)</option>
+<option value="255/50 R20">255/50 R20 (20" Silniční • +1,7 %)</option>
+<option value="255/45 R20">255/45 R20 (WK/WH SRT8 OEM • -1,7 %)</option>
+<option value="265/50 R20">265/50 R20 (20" Silnice/AT • +3,0 %)</option>
+<option value="275/55 R20">275/55 R20 (20" Terénní 31,9" • +8,0 %)</option>
+<option value="31x10.5 R15">31x10.5 R15 (15" Palcové AT • +4,9 %)</option>
+<option value="32x11.5 R15">32x11.5 R15 (15" Palcové Off-road • +8,3 %)</option>
+<option value="33x12.5 R15">33x12.5 R15 (15" Palcové 33" • +11,7 %)</option>
+<option value="33x12.5 R17">33x12.5 R17 (17" Palcové 33" • +11,7 %)</option>
+<option value="35x12.5 R17">35x12.5 R17 (17" Palcové 35" • +18,5 %)</option>
       </select>
       <label class="row mt-8" style="font-size:12px;cursor:pointer">
         <input type="checkbox" id="cfgSpeedCorr" checked style="width:16px;height:16px;accent-color:var(--accent)">
         <span>Zapnout softwarovou korekci rychlosti v OBD Live (vypněte, pokud máte pneu zapsané v ŘJ)</span>
       </label>
+    </div>
+    <div class="mt-8">
+      <label class="muted">Podložky pod kola (mezi náboj a kolo, rozteč 5×127):</label>
+      <select id="cfgSpacer" style="margin-top:4px">
+        <option value="0">Bez podložek (0 mm • ET beze změny)</option>
+        <option value="12">12 mm / strana (1,2 cm • rozšíření rozchodu +24 mm)</option>
+        <option value="15">15 mm / strana (1,5 cm • rozšíření rozchodu +30 mm)</option>
+        <option value="20">20 mm / strana (2,0 cm • rozšíření rozchodu +40 mm)</option>
+        <option value="25">25 mm / strana (1,0" / 25 mm • rozšíření rozchodu +50 mm)</option>
+        <option value="30">30 mm / strana (3,0 cm • rozšíření rozchodu +60 mm)</option>
+        <option value="38">38 mm / strana (1,5" / 38 mm • rozšíření rozchodu +76 mm)</option>
+        <option value="50">50 mm / strana (2,0" / 50 mm • rozšíření rozchodu +100 mm)</option>
+      </select>
+    </div>
+    <div class="mt-8">
+      <label class="muted">Výška liftu podvozku (pro offroad úhly a brodivost):</label>
+      <select id="cfgLift" style="margin-top:4px">
+        <option value="0">0" – Série (tovární výška)</option>
+        <option value="1">1" (+25 mm)</option>
+        <option value="1.5">1,5" (+38 mm)</option>
+        <option value="2">2" (+51 mm)</option>
+        <option value="2.5">2,5" (+64 mm)</option>
+        <option value="3">3" (+76 mm)</option>
+        <option value="4">4" (+102 mm)</option>
+      </select>
     </div>
     <div class="mt-8">
       <label class="muted">Podvozek / Lift (volitelné):</label>
@@ -719,16 +799,49 @@ const DRIVES = {
 };
 
 const TIRES = {
-  '245/65 R17': { factor:1.000, pct:'0,0 %', type:'OEM', road:'2,3 bar', load:'2,5 bar', gravel:'1,9 bar', mud:'1,5 bar' },
-  '245/60 R18': { factor:1.001, pct:'+0,1 %', type:'OEM', road:'2,3 bar', load:'2,5 bar', gravel:'2,0 bar', mud:'1,6 bar' },
-  '235/70 R17': { factor:1.014, pct:'+1,4 %', type:'Zimní/AT', road:'2,3 – 2,4 bar', load:'2,6 bar', gravel:'1,8 bar', mud:'1,4 bar' },
-  '245/70 R17': { factor:1.033, pct:'+3,3 %', type:'AT', road:'2,4 bar', load:'2,6 – 2,7 bar', gravel:'1,8 bar', mud:'1,4 bar' },
-  '235/75 R17': { factor:1.045, pct:'+4,5 %', type:'Off-road', road:'2,4 – 2,5 bar', load:'2,7 bar', gravel:'1,8 bar', mud:'1,3 – 1,5 bar' },
-  '245/75 R17': { factor:1.065, pct:'+6,5 %', type:'Expediční LT', road:'2,4 – 2,5 bar', load:'2,7 – 2,9 bar', gravel:'1,8 – 2,0 bar', mud:'1,3 – 1,5 bar' },
-  '245/70 R18': { factor:1.067, pct:'+6,7 %', type:'18" AT', road:'2,4 – 2,5 bar', load:'2,7 – 2,8 bar', gravel:'1,9 bar', mud:'1,5 bar' },
-  '265/65 R18': { factor:1.069, pct:'+6,9 %', type:'18" Široké', road:'2,4 bar', load:'2,7 bar', gravel:'1,9 bar', mud:'1,5 bar' },
-  '255/70 R18': { factor:1.085, pct:'+8,5 %', type:'32,1" Lift', road:'2,4 – 2,5 bar', load:'2,7 – 2,9 bar', gravel:'1,8 – 2,0 bar', mud:'1,4 bar' },
-  '255/45 R20': { factor:0.982, pct:'-1,8 %', type:'SRT8 Sport', road:'2,4 bar', load:'2,6 bar', gravel:'—', mud:'—' }
+  "225/75 R16": { factor:0.9915, pct:"-0,8 %", type:"16" Úzké AT", road:"2,3 bar", load:"2,6 bar", gravel:"1,8 bar", mud:"1,4 bar" },
+  "235/70 R16": { factor:0.9801, pct:"-2,0 %", type:"16" Silniční/Zima", road:"2,3 bar", load:"2,5 bar", gravel:"1,9 bar", mud:"1,5 bar" },
+  "245/70 R16": { factor:0.9988, pct:"-0,1 %", type:"16" Univerzální", road:"2,3 bar", load:"2,6 bar", gravel:"1,8 bar", mud:"1,4 bar" },
+  "245/75 R16": { factor:1.0315, pct:"+3,2 %", type:"16" Terénní AT", road:"2,4 bar", load:"2,7 bar", gravel:"1,8 bar", mud:"1,4 bar" },
+  "265/70 R16": { factor:1.0361, pct:"+3,6 %", type:"16" Široké AT", road:"2,4 bar", load:"2,7 bar", gravel:"1,9 bar", mud:"1,4 bar" },
+  "265/75 R16": { factor:1.0714, pct:"+7,1 %", type:"16" Off-road 31,6"", road:"2,4 bar", load:"2,8 bar", gravel:"1,8 bar", mud:"1,3 bar" },
+  "285/75 R16": { factor:1.1114, pct:"+11,1 %", type:"16" Expedice 32,8"", road:"2,4 bar", load:"2,8 bar", gravel:"1,7 bar", mud:"1,2 bar" },
+  "225/65 R17": { factor:0.9653, pct:"-3,5 %", type:"17" Úzké OEM+", road:"2,3 bar", load:"2,5 bar", gravel:"1,9 bar", mud:"1,5 bar" },
+  "235/65 R17": { factor:0.9827, pct:"-1,7 %", type:"17" Silnice/Zima", road:"2,3 bar", load:"2,5 bar", gravel:"1,9 bar", mud:"1,5 bar" },
+  "235/70 R17": { factor:1.0140, pct:"+1,4 %", type:"17" Zimní / řetězy", road:"2,3 – 2,4 bar", load:"2,6 bar", gravel:"1,8 bar", mud:"1,4 bar" },
+  "235/75 R17": { factor:1.0453, pct:"+4,5 %", type:"17" Úzké off-road", road:"2,4 – 2,5 bar", load:"2,7 bar", gravel:"1,8 bar", mud:"1,3 – 1,5 bar" },
+  "245/65 R17": { factor:1.0000, pct:"0,0 %", type:"Tovární OEM", road:"2,3 bar", load:"2,5 bar", gravel:"1,9 bar", mud:"1,5 bar" },
+  "245/70 R17": { factor:1.0327, pct:"+3,3 %", type:"17" Mírné A/T", road:"2,4 bar", load:"2,6 – 2,7 bar", gravel:"1,8 bar", mud:"1,4 bar" },
+  "245/75 R17": { factor:1.0653, pct:"+6,5 %", type:"17" Expediční 31,5"", road:"2,4 – 2,5 bar", load:"2,7 – 2,9 bar", gravel:"1,8 – 2,0 bar", mud:"1,3 – 1,5 bar" },
+  "255/65 R17": { factor:1.0173, pct:"+1,7 %", type:"17" Širší OEM+", road:"2,3 bar", load:"2,6 bar", gravel:"1,9 bar", mud:"1,5 bar" },
+  "255/70 R17": { factor:1.0513, pct:"+5,1 %", type:"17" Terénní 31,1"", road:"2,4 bar", load:"2,7 bar", gravel:"1,8 bar", mud:"1,4 bar" },
+  "255/75 R17": { factor:1.0853, pct:"+8,5 %", type:"17" Off-road 32,1"", road:"2,4 – 2,5 bar", load:"2,8 bar", gravel:"1,8 bar", mud:"1,3 bar" },
+  "265/65 R17": { factor:1.0347, pct:"+3,5 %", type:"17" Široké AT 30,6"", road:"2,4 bar", load:"2,7 bar", gravel:"1,9 bar", mud:"1,4 bar" },
+  "265/70 R17": { factor:1.0700, pct:"+7,0 %", type:"17" Terénní 31,6"", road:"2,4 bar", load:"2,7 – 2,8 bar", gravel:"1,8 bar", mud:"1,3 – 1,4 bar" },
+  "275/70 R17": { factor:1.0886, pct:"+8,9 %", type:"17" Off-road 32,2"", road:"2,4 bar", load:"2,8 bar", gravel:"1,7 bar", mud:"1,3 bar" },
+  "285/70 R17": { factor:1.1073, pct:"+10,7 %", type:"17" Terénní 32,7"", road:"2,4 bar", load:"2,8 bar", gravel:"1,7 bar", mud:"1,2 – 1,3 bar" },
+  "235/60 R18": { factor:0.9852, pct:"-1,5 %", type:"18" Zimní/Silnice", road:"2,3 bar", load:"2,5 bar", gravel:"2,0 bar", mud:"1,6 bar" },
+  "245/60 R18": { factor:1.0012, pct:"+0,1 %", type:"Volitelný OEM", road:"2,3 bar", load:"2,5 bar", gravel:"2,0 bar", mud:"1,6 bar" },
+  "245/65 R18": { factor:1.0339, pct:"+3,4 %", type:"18" Cestovní AT", road:"2,4 bar", load:"2,6 bar", gravel:"1,9 bar", mud:"1,5 bar" },
+  "245/70 R18": { factor:1.0665, pct:"+6,7 %", type:"18" Ekvivalent 31,5"", road:"2,4 – 2,5 bar", load:"2,7 – 2,8 bar", gravel:"1,9 bar", mud:"1,5 bar" },
+  "255/55 R18": { factor:0.9832, pct:"-1,7 %", type:"18" Silniční", road:"2,3 bar", load:"2,6 bar", gravel:"2,0 bar", mud:"1,6 bar" },
+  "255/60 R18": { factor:1.0172, pct:"+1,7 %", type:"18" Silnice/AT", road:"2,3 – 2,4 bar", load:"2,6 bar", gravel:"1,9 bar", mud:"1,5 bar" },
+  "255/65 R18": { factor:1.0512, pct:"+5,1 %", type:"18" Terénní 31,1"", road:"2,4 bar", load:"2,7 bar", gravel:"1,9 bar", mud:"1,4 bar" },
+  "255/70 R18": { factor:1.0852, pct:"+8,5 %", type:"18" Lift 32,1"", road:"2,4 – 2,5 bar", load:"2,7 – 2,9 bar", gravel:"1,8 – 2,0 bar", mud:"1,4 bar" },
+  "265/60 R18": { factor:1.0332, pct:"+3,3 %", type:"18" Široké 30,5"", road:"2,4 bar", load:"2,7 bar", gravel:"1,9 bar", mud:"1,5 bar" },
+  "265/65 R18": { factor:1.0685, pct:"+6,9 %", type:"18" Široké 31,6"", road:"2,4 bar", load:"2,7 bar", gravel:"1,9 bar", mud:"1,5 bar" },
+  "275/65 R18": { factor:1.0858, pct:"+8,6 %", type:"18" Terénní 32,1"", road:"2,4 bar", load:"2,8 bar", gravel:"1,8 bar", mud:"1,4 bar" },
+  "285/60 R18": { factor:1.0652, pct:"+6,5 %", type:"18" Široké 31,5"", road:"2,4 bar", load:"2,8 bar", gravel:"1,8 bar", mud:"1,4 bar" },
+  "285/65 R18": { factor:1.1032, pct:"+10,3 %", type:"18" Off-road 32,6"", road:"2,4 bar", load:"2,8 bar", gravel:"1,7 bar", mud:"1,3 bar" },
+  "255/50 R20": { factor:1.0169, pct:"+1,7 %", type:"20" Silniční", road:"2,4 bar", load:"2,6 bar", gravel:"—", mud:"—" },
+  "255/45 R20": { factor:0.9829, pct:"-1,7 %", type:"WK/WH SRT8 OEM", road:"2,4 bar", load:"2,6 bar", gravel:"—", mud:"—" },
+  "265/50 R20": { factor:1.0303, pct:"+3,0 %", type:"20" Silnice/AT", road:"2,4 bar", load:"2,7 bar", gravel:"—", mud:"—" },
+  "275/55 R20": { factor:1.0802, pct:"+8,0 %", type:"20" Terénní 31,9"", road:"2,4 bar", load:"2,7 bar", gravel:"1,8 bar", mud:"1,4 bar" },
+  "31x10.5 R15": { factor:1.0494, pct:"+4,9 %", type:"15" Palcové AT", road:"2,3 bar", load:"2,6 bar", gravel:"1,8 bar", mud:"1,3 bar" },
+  "32x11.5 R15": { factor:1.0833, pct:"+8,3 %", type:"15" Palcové Off-road", road:"2,3 bar", load:"2,7 bar", gravel:"1,7 bar", mud:"1,2 bar" },
+  "33x12.5 R15": { factor:1.1172, pct:"+11,7 %", type:"15" Palcové 33"", road:"2,3 bar", load:"2,7 bar", gravel:"1,6 bar", mud:"1,2 bar" },
+  "33x12.5 R17": { factor:1.1172, pct:"+11,7 %", type:"17" Palcové 33"", road:"2,4 bar", load:"2,8 bar", gravel:"1,7 bar", mud:"1,2 bar" },
+  "35x12.5 R17": { factor:1.1849, pct:"+18,5 %", type:"17" Palcové 35"", road:"2,4 bar", load:"2,8 bar", gravel:"1,6 bar", mud:"1,1 bar" }
 };
 
 function buildPlanItemsForConfig(cfg, prevItems){
@@ -769,6 +882,11 @@ const DEFAULT_CONFIG = {
   engine: '3.0_crd',
   drive: 'qd2',
   tire: '245/65 R17',
+  wheelSpacer: 0,
+  liftInches: 0,
+  tiltCalMode: 'auto',
+  tiltManualRoll: 0,
+  tiltManualPitch: 0,
   speedCorr: false,
   susp: 'Sériový podvozek',
   name: 'Commander XK / Grand Cherokee WK'
@@ -783,6 +901,11 @@ let state = JSON.parse(localStorage.getItem('jeep_xk_state_v3') || 'null') || {
 };
 if(!state.config) state.config = { ...DEFAULT_CONFIG };
 if(state.config.speedCorr === undefined) state.config.speedCorr = true;
+if(state.config.wheelSpacer === undefined) state.config.wheelSpacer = 0;
+if(state.config.liftInches === undefined) state.config.liftInches = 0;
+if(state.config.tiltCalMode === undefined) state.config.tiltCalMode = 'auto';
+if(state.config.tiltManualRoll === undefined) state.config.tiltManualRoll = 0;
+if(state.config.tiltManualPitch === undefined) state.config.tiltManualPitch = 0;
 if(!state.config.model) state.config.model = 'xk';
 state.items = buildPlanItemsForConfig(state.config, state.items);
 function saveState(){ localStorage.setItem('jeep_xk_state_v3', JSON.stringify(state)); }
@@ -792,6 +915,9 @@ function openConfigModal(){
   document.getElementById('cfgEngine').value = state.config.engine;
   document.getElementById('cfgDrive').value = state.config.drive;
   document.getElementById('cfgTire').value = state.config.tire;
+  document.getElementById('cfgSpacer').value = String(state.config.wheelSpacer || 0);
+  const liftEl = document.getElementById('cfgLift');
+  if(liftEl) liftEl.value = String(state.config.liftInches ?? 0);
   document.getElementById('cfgSpeedCorr').checked = !!state.config.speedCorr;
   document.getElementById('cfgSusp').value = state.config.susp || '';
   document.getElementById('cfgName').value = state.config.name || '';
@@ -806,6 +932,8 @@ function saveVehicleConfig(){
     engine: document.getElementById('cfgEngine').value,
     drive: document.getElementById('cfgDrive').value,
     tire: document.getElementById('cfgTire').value,
+    wheelSpacer: parseInt(document.getElementById('cfgSpacer').value, 10) || 0,
+    liftInches: parseFloat(document.getElementById('cfgLift')?.value ?? state.config.liftInches ?? 0) || 0,
     speedCorr: document.getElementById('cfgSpeedCorr').checked,
     susp: document.getElementById('cfgSusp').value.trim() || 'Sériový podvozek',
     name: document.getElementById('cfgName').value.trim() || 'Jeep Commander XK'
@@ -895,6 +1023,8 @@ function renderVehicleUI(){
   const tir = TIRES[cfg.tire] || TIRES['245/75 R17'];
 
   const mod = MODELS[cfg.model] || MODELS['xk'];
+  const spMm = parseInt(cfg.wheelSpacer, 10) || 0;
+  const spText = spMm > 0 ? `${spMm} mm / kolo (+${spMm * 2} mm)` : 'Bez podložek (0 mm)';
   document.getElementById('hdrTitle').textContent = mod.title;
   document.getElementById('hdrSub').textContent = `${eng.name} • ${drv.name}`;
   document.getElementById('carCardTitle').textContent = '🚙 ' + (cfg.name || mod.title);
@@ -905,6 +1035,7 @@ function renderVehicleUI(){
     <div class="spec-box"><span>Pohon</span><strong>${drv.name}</strong></div>
     <div class="spec-box"><span>Podvozek</span><strong>${cfg.susp || 'Sériový'}</strong></div>
     <div class="spec-box"><span>Pneu (${tir.pct})</span><strong>${cfg.tire}</strong></div>
+    <div class="spec-box" style="grid-column:1/-1"><span>Podložky pod kola (náboj–kolo)</span><strong>${spText}</strong></div>
   `;
 
   document.getElementById('fluidsTitle').textContent = `🛢️ Provozní náplně – ${eng.name}`;
@@ -1441,7 +1572,6 @@ async function connectBLE(){
   if(bleConnecting) return;
   bleConnecting = true;
   if(simRunning) toggleSim();
-  if(offSimRunning) toggleOffroadSim();
   if(obdConnected) await disconnectOBD();
   try{
     termLog('> Hledám Bluetooth BLE OBD-II adaptér...');
@@ -1491,7 +1621,6 @@ async function connectBLE(){
 async function connectSerial(){
   if(!('serial' in navigator)) return alert('Web Serial API je dostupné v Chrome na PC/Mac (pro Android použijte Bluetooth BLE).');
   if(simRunning) toggleSim();
-  if(offSimRunning) toggleOffroadSim();
   try{
     serialPort = await navigator.serial.requestPort();
     const baudRate = parseInt(document.getElementById('baudRate').value, 10);
@@ -1547,7 +1676,6 @@ function connectBtClassic(){
     return;
   }
   if(simRunning) toggleSim();
-  if(offSimRunning) toggleOffroadSim();
   document.getElementById('btClassicModal').classList.add('open');
   refreshBtClassicList();
 }
@@ -1809,111 +1937,75 @@ async function clearDTCs(){
 
 
 
-// ==================== OFFROAD MODE (2D DRIVETRAIN + EXTENDED CAN-C) ====================
-let offSimRunning = false, offSimTimer = null, extPollTick = 0;
+// ==================== OFFROAD MODE (SIDE PROFILE, GEOMETRY & INCLINOMETER) ====================
+let offSimRunning = false, offSimTimer = null;
+let tiltEnabled = false;
+let tiltOffset = { roll: 0, pitch: 0 };
+let tiltAlertActive = false;
 
-async function pollExtendedDrivetrain(){
-  // Poll TCM (7E1) & FDCM (740) every 2nd cycle to keep main ECM loop fast and responsive
-  extPollTick++;
-  if(extPollTick % 2 !== 0) return;
-  try{
-    const engKey = state.config.engine || '3.0_crd';
-    const is545 = (engKey === '4.7_v8' || engKey === '5.7_hemi');
-    // 1. Transmission oil temp from TCM (CAN ID 7E1)
-    const hTcm = await sendOBD('ATSH7E1', 450);
-    if(hTcm.includes('OK')){
-      const tResp = await sendOBD(is545 ? '2101' : '2130', 750);
-      const tb = parseHexBytes(tResp, is545 ? '6101' : '6130');
-      if(is545 && tb && tb.length >= 2){
-        const rawT = tb[1] - 40;
-        if(rawT > -30 && rawT < 160) liveData.transTemp = rawT;
-      } else if(!is545 && tb && tb.length >= 12){
-        // Verified on Jeep XK 3.0 CRD NAG1 (W5A580): byte index 11 after 6130 = ATF temp + 40
-        const rawT = tb[11] - 40;
-        if(rawT > -30 && rawT < 160) liveData.transTemp = rawT;
-      }
-    }
-    // 2. FDCM (Final Drive Control Module - NV245 4LO & ELSD) on CAN-C (740)
-    const drv = DRIVES[state.config.drive] || DRIVES['qd2'];
-    if(drv.tcase){
-      const hFdcm = await sendOBD('ATSH740', 450);
-      if(hFdcm.includes('OK')){
-        // Query FDCM status PID 2110 (2101 returns 7F2112 on XK FDCM)
-        const fResp = await sendOBD('2110', 750);
-        const fb = parseHexBytes(fResp, '6110');
-        if(fb && fb.length >= 3){
-          if(drv.elsd){
-            liveData.fDiffLock = Math.min(100, Math.round((fb[0] / 255) * 100));
-            liveData.rDiffLock = Math.min(100, Math.round((fb[1] / 255) * 100));
-          }
-          liveData.tcaseMode = (fb[2] & 0x04) ? '4LO' : ((fb[2] & 0x02) ? '4HI LOCK' : '4HI');
-        }
-      }
-    }
-  }catch{}
-  // Always restore standard OBD-II functional broadcast header (retry once if needed)
-  try{
-    const r = await sendOBD('ATSH7DF', 450);
-    if(!r.includes('OK')) await sendOBD('ATSH7DF', 550);
-  }catch{}
+function populateOffroadTireSelect(){
+  const sel = document.getElementById('offTireSelect');
+  if(!sel) return;
+  const keys = Object.keys(TIRES);
+  sel.innerHTML = keys.map(k => `<option value="${k}">${k} (${TIRES[k].pct})</option>`).join('');
+  sel.value = state.config.tire || '245/65 R17';
+  const liftEl = document.getElementById('offLiftSelect');
+  if(liftEl) liftEl.value = String(state.config.liftInches ?? 0);
 }
 
-async function scanFdcm4Lo(){
-  if(!obdConnected) return alert('Nejprve připojte OBD adaptér (Bluetooth Classic).');
-  pollingActive = false;
-  clearTimeout(pollTimer);
-  termLog('> === SKENUJI FDCM (740) PRO 4LO / ELSD ===');
-  await sendOBD('ATSH740', 1200);
-  const pids = ['2102','2103','2104','2105','2110','2111','2120','2130','2131','2140'];
-  const hits = [];
-  for(const pid of pids){
-    const r = await sendOBD(pid, 1500);
-    if(r && r.includes('61')) hits.push(pid + ' => ' + r);
-  }
-  await sendOBD('ATSH7DF', 1200);
-  termLog('> === KONEC SKENU FDCM ===');
-  alert(hits.length ? ('Nalezené FDCM PIDy:\n' + hits.join('\n') + '\n\nZkopírujte log v terminálu.') : 'Žádný z testovaných PIDů 21xx neodpověděl 61xx. Zkopírujte log z terminálu.');
-  startPolling();
+function onOffroadGeomChange(){
+  const liftEl = document.getElementById('offLiftSelect');
+  const tireEl = document.getElementById('offTireSelect');
+  if(liftEl) state.config.liftInches = parseFloat(liftEl.value) || 0;
+  if(tireEl && TIRES[tireEl.value]) state.config.tire = tireEl.value;
+  state.items = buildPlanItemsForConfig(state.config, state.items);
+  saveState();
+  renderVehicleUI();
+  renderOffroad();
+}
+
+function computeOffroadGeometry(){
+  const OEM_DIAM_MM = 750.3; // 245/65 R17
+  const tir = TIRES[state.config.tire] || TIRES['245/65 R17'];
+  const factor = tir.factor || 1.0;
+  const diamMm = Math.round(OEM_DIAM_MM * factor);
+  const radiusDeltaCm = ((diamMm - OEM_DIAM_MM) / 2) / 10; // cm change in wheel radius
+  const liftIn = parseFloat(state.config.liftInches) || 0;
+  const liftCm = liftIn * 2.54;
+
+  // Base XK geometry: approach 34°, departure 27°, breakover 20°, wading ~50 cm
+  const appDeg = Math.max(15, Math.min(55, 34.0 + liftIn * 2.1 + radiusDeltaCm * 0.65));
+  const depDeg = Math.max(15, Math.min(50, 27.0 + liftIn * 1.8 + radiusDeltaCm * 0.55));
+  const breakDeg = Math.max(12, Math.min(42, 20.0 + liftIn * 2.4 + radiusDeltaCm * 0.45));
+  const wadeCm = Math.max(25, Math.min(95, Math.round(50 + liftCm * 0.85 + radiusDeltaCm * 0.9)));
+
+  return {
+    diamMm,
+    liftIn,
+    liftCm,
+    appDeg,
+    depDeg,
+    breakDeg,
+    wadeCm
+  };
 }
 
 function toggleOffroadSim(){
   offSimRunning = !offSimRunning;
-  const btn = document.getElementById('btnOffSim');
   if(offSimRunning){
-    if(obdConnected) disconnectOBD();
-    if(simRunning) toggleSim();
-    btn.textContent = t('off_sim_stop');
-    btn.className = 'btn btn-err btn-sm';
-    setObdBadge(t('obd_sim'), 'warn');
-    applyOffroadSimScenario();
+    liveData.coolant = 91;
+    liveData.transTemp = 84;
     offSimTimer = setInterval(stepOffroadSim, 1100);
+    renderOffroad();
   } else {
     clearInterval(offSimTimer);
-    btn.textContent = t('off_sim_start');
-    btn.className = 'btn btn-ok btn-sm';
-    setObdBadge(t('obd_disc'), '');
   }
-}
-
-function applyOffroadSimScenario(){
-  const s = document.getElementById('offSimScenario').value;
-  if(s==='road_4hi'){ liveData.coolant=89; liveData.transTemp=78; liveData.fDiffLock=0; liveData.rDiffLock=0; liveData.tcaseMode='4HI'; liveData.speed=65; }
-  if(s==='mud_rear'){ liveData.coolant=93; liveData.transTemp=89; liveData.fDiffLock=15; liveData.rDiffLock=85; liveData.tcaseMode='4HI LOCK'; liveData.speed=18; }
-  if(s==='rock_4lo'){ liveData.coolant=96; liveData.transTemp=96; liveData.fDiffLock=100; liveData.rDiffLock=100; liveData.tcaseMode='4LO'; liveData.speed=6; }
-  if(s==='sand_hot'){ liveData.coolant=104; liveData.transTemp=116; liveData.fDiffLock=65; liveData.rDiffLock=92; liveData.tcaseMode='4LO'; liveData.speed=14; }
-  if(s==='winter'){ liveData.coolant=54; liveData.transTemp=38; liveData.fDiffLock=0; liveData.rDiffLock=42; liveData.tcaseMode='4HI'; liveData.speed=35; }
-  renderOffroad();
-  renderGauges();
-  renderOffroad();
 }
 
 function stepOffroadSim(){
   const jitter = (v, r) => v + (Math.random()-0.5)*r;
-  liveData.coolant = Math.max(40, Math.min(115, jitter(liveData.coolant, 1.2)));
-  liveData.transTemp = Math.max(25, Math.min(130, jitter(liveData.transTemp, 1.4)));
-  const s = document.getElementById('offSimScenario').value;
-  if(s==='mud_rear'){ liveData.rDiffLock = Math.max(55, Math.min(100, Math.round(jitter(liveData.rDiffLock, 12)))); }
-  if(s==='sand_hot'){ liveData.fDiffLock = Math.max(40, Math.min(95, Math.round(jitter(liveData.fDiffLock, 10)))); }
+  liveData.coolant = Math.max(60, Math.min(114, jitter(liveData.coolant, 1.4)));
+  liveData.transTemp = Math.max(40, Math.min(122, jitter(liveData.transTemp, 1.8)));
   renderOffroad();
 }
 
@@ -1926,148 +2018,301 @@ function getTempColor(val, warnT, errT){
 }
 
 function renderOffroad(){
-  const cfg = state.config;
-  const eng = ENGINES[cfg.engine] || ENGINES['3.0_crd'];
-  const drv = DRIVES[cfg.drive] || DRIVES['qd2'];
-  const mod = MODELS[cfg.model] || MODELS['xk'];
+  populateOffroadTireSelect();
+  const geom = computeOffroadGeometry();
+  const spMm = parseInt(state.config.wheelSpacer, 10) || 0;
 
-  const badge = document.getElementById('offDriveBadge');
-  if(badge) badge.textContent = drv.name;
-  const mLbl = document.getElementById('svgModelLbl');
-  if(mLbl) mLbl.textContent = mod.title.toUpperCase();
+  const badge = document.getElementById('offGeomBadge');
+  if(badge) badge.textContent = `Lift ${geom.liftIn.toFixed(1).replace('.', ',')}" • ${geom.diamMm} mm`;
 
-  // Engine temperature
+  // Update SVG body lift & tire radius visual feedback
+  const bodyShiftY = -Math.min(14, geom.liftIn * 3.5);
+  const bodyGrp = document.getElementById('svgSideBodyGroup');
+  if(bodyGrp) bodyGrp.setAttribute('transform', `translate(0, ${bodyShiftY.toFixed(1)})`);
+
+  const tireR = Math.max(36, Math.min(45, 40 + (geom.diamMm - 750.3) * 0.05));
+  const rimR = Math.max(16, Math.min(24, 20 + (geom.diamMm - 750.3) * 0.025));
+  ['F','R'].forEach(side => {
+    const tEl = document.getElementById('svgSideTire' + side);
+    const rEl = document.getElementById('svgSideRim' + side);
+    if(tEl) tEl.setAttribute('r', tireR.toFixed(1));
+    if(rEl) rEl.setAttribute('r', rimR.toFixed(1));
+  });
+
+  // Update wading line position (higher wading => line moves up on SVG toward y=120)
+  const waterY = Math.max(122, Math.min(206, 228 - (geom.wadeCm / 95) * 96));
+  const wLine = document.getElementById('svgWaterLine');
+  const wZone = document.getElementById('svgWaterZone');
+  const wTxt = document.getElementById('svgWaterTxt');
+  if(wLine){ wLine.setAttribute('y1', waterY.toFixed(1)); wLine.setAttribute('y2', waterY.toFixed(1)); }
+  if(wZone){ wZone.setAttribute('y', waterY.toFixed(1)); wZone.setAttribute('height', (228 - waterY).toFixed(1)); }
+  if(wTxt){ wTxt.setAttribute('y', Math.max(114, waterY - 6).toFixed(1)); wTxt.textContent = `BRODIVOST: ${geom.wadeCm} cm`; }
+
+  // Update angle labels on SVG
+  const appEl = document.getElementById('svgAppTxt');
+  const depEl = document.getElementById('svgDepTxt');
+  const brkEl = document.getElementById('svgBreakTxt');
+  if(appEl) appEl.textContent = `NÁJEZD ${geom.appDeg.toFixed(1).replace('.', ',')}°`;
+  if(depEl) depEl.textContent = `ODJEZD ${geom.depDeg.toFixed(1).replace('.', ',')}°`;
+  if(brkEl) brkEl.textContent = `PŘECHOD ${geom.breakDeg.toFixed(1).replace('.', ',')}°`;
+
+  // Engine & transmission temperatures inside see-through blocks
   const engT = Math.round(liveData.coolant);
+  const trT = liveData.transTemp !== null && liveData.transTemp !== undefined ? Math.round(liveData.transTemp) : 78;
   const engCol = getTempColor(engT, 99, 104);
-  document.getElementById('svgEngLbl').textContent = t('off_svg_eng');
-  document.getElementById('svgEngTemp').textContent = isNaN(engT) ? '-- °C' : `${engT} °C`;
-  document.getElementById('svgEngineBox').setAttribute('stroke', engCol);
-  document.getElementById('svgEngineBox').classList.toggle('temp-hot', engT >= 104);
-  document.getElementById('offCardEng').textContent = isNaN(engT) ? '-- °C' : `${engT} °C`;
-  document.getElementById('offCardEng').style.color = engCol;
-
-  // Transmission temperature
-  const trT = liveData.transTemp !== null && liveData.transTemp !== undefined ? Math.round(liveData.transTemp) : null;
   const trCol = getTempColor(trT, 95, 110);
-  document.getElementById('svgTransLbl').textContent = eng.trans.split(' ')[1] || t('off_svg_trans');
-  document.getElementById('svgTransTemp').textContent = trT === null ? '-- °C' : `${trT} °C`;
-  document.getElementById('svgTransBox').setAttribute('stroke', trCol);
-  document.getElementById('svgTransBox').classList.toggle('temp-hot', trT !== null && trT >= 110);
-  document.getElementById('offCardTrans').textContent = trT === null ? '-- °C' : `${trT} °C`;
-  document.getElementById('offCardTrans').style.color = trCol;
 
-  // Transfer case & Front axle visibility according to vehicle config
-  const has4x4 = !!drv.tcase;
-  document.getElementById('svgTcaseGroup').style.display = has4x4 ? 'inline' : 'none';
-  document.getElementById('svgFrontProp').style.display = has4x4 ? 'inline' : 'none';
-  document.getElementById('svgFrontDiffGroup').style.display = drv.frontDiff ? 'inline' : 'none';
-  document.getElementById('svgFrontAxleGroup').style.opacity = drv.frontDiff ? '1' : '0.25';
-
-  const tcMode = liveData.tcaseMode || '4HI';
-  const is4Lo = tcMode.includes('4LO');
-  const isCenterLock = is4Lo || tcMode.includes('LOCK');
-  document.getElementById('svgTcaseLbl').textContent = drv.tcase || '';
-  document.getElementById('svgTcaseMode').textContent = tcMode;
-  document.getElementById('svgTcaseBox').setAttribute('stroke', is4Lo ? '#f59e0b' : (isCenterLock ? '#fbbf24' : '#38bdf8'));
-  document.getElementById('svgTcaseMode').setAttribute('fill', is4Lo ? '#fbbf24' : '#38bdf8');
-  document.getElementById('svgFrontProp').setAttribute('stroke', isCenterLock ? '#f59e0b' : '#475569');
-  document.getElementById('svgRearProp').setAttribute('stroke', isCenterLock ? '#f59e0b' : '#475569');
-
-  // Explicit transfer-case reduction status indicator (4LO engaged vs. 4HI / Neutral disconnected)
-  const isNeutral = tcMode.toUpperCase().includes('NEUTRAL') || tcMode.trim() === 'N';
-  const lowEngaged = has4x4 && is4Lo;
-  const lrBanner = document.getElementById('lowRangeBanner');
-  const lrTitle = document.getElementById('lowRangeTitle');
-  const lrSub = document.getElementById('lowRangeSub');
-  const lrPill = document.getElementById('lowRangePill');
-  if(lrBanner && lrTitle && lrSub && lrPill){
-    if(!has4x4){
-      lrBanner.className = 'alert-box info mt-12';
-      lrTitle.textContent = '⚙️ REDUKČNÍ PŘEVODOVKA: NENÍ VYBAVENO (2WD)';
-      lrSub.textContent = 'Vozidlo nemá rozdělovací převodovku s redukcí.';
-      lrPill.className = 'pill';
-      lrPill.textContent = '2WD';
-    } else if(lowEngaged){
-      lrBanner.className = 'alert-box ok mt-12';
-      lrTitle.textContent = '🔒 REDUKCE PŘIŘAZENA (4LO • 2,72:1)';
-      lrSub.textContent = 'Redukční převod je aktivní – maximální točivý moment v těžkém terénu.';
-      lrPill.className = 'pill ok';
-      lrPill.textContent = '4LO PŘIŘAZENA';
-    } else if(isNeutral){
-      lrBanner.className = 'alert-box warn mt-12';
-      lrTitle.textContent = '🔓 ROZVODOVKA V NEUTRÁLU (N – ODPOJENO)';
-      lrSub.textContent = 'Pohon náprav je rozpojen (režim pro odtah / vyproštění).';
-      lrPill.className = 'pill warn';
-      lrPill.textContent = 'N ODPOJENO';
-    } else {
-      lrBanner.className = 'alert-box info mt-12';
-      lrTitle.textContent = `🔓 REDUKCE ODPOJENA (${tcMode})`;
-      lrSub.textContent = 'Redukční stupeň 4LO není přiřazen.';
-      lrPill.className = 'pill';
-      lrPill.textContent = 'ODPOJENA';
-    }
+  const sEngRect = document.getElementById('svgSideEngRect');
+  const sEngTemp = document.getElementById('svgSideEngTemp');
+  if(sEngRect){
+    sEngRect.setAttribute('stroke', engCol);
+    sEngRect.classList.toggle('temp-hot', engT >= 104);
+  }
+  if(sEngTemp){
+    sEngTemp.textContent = isNaN(engT) ? '-- °C' : `${engT} °C`;
+    sEngTemp.setAttribute('fill', engCol === '#ef4444' ? '#fca5a5' : '#ffffff');
   }
 
-  // ELSD Differentials (Front & Rear)
-  const fPct = drv.elsd ? (liveData.fDiffLock || 0) : 0;
-  const rPct = drv.elsd ? (liveData.rDiffLock || 0) : 0;
-  const fLocked = drv.elsd && fPct >= 25;
-  const rLocked = drv.elsd && rPct >= 25;
-
-  // Front diff SVG
-  const fCol = !drv.elsd ? '#64748b' : (fLocked ? '#f59e0b' : '#10b981');
-  document.getElementById('svgFrontDiffCirc').setAttribute('stroke', fCol);
-  document.getElementById('svgFrontDiffCirc').setAttribute('fill', fLocked ? 'rgba(245,158,11,0.22)' : '#1e293b');
-  document.getElementById('svgFrontDiffCirc').classList.toggle('elsd-locked', fLocked);
-  document.getElementById('svgFDiffIcon').textContent = !drv.elsd ? '⚙️' : (fLocked ? '🔒' : '🔓');
-  document.getElementById('svgFDiffPct').textContent = !drv.elsd ? 'OPEN' : `${fPct}%`;
-  document.getElementById('svgFDiffTxt').textContent = !drv.elsd
-    ? `${t('off_f_short')}: ${t('off_open')}`
-    : `${t('off_f_short')}: ${fLocked ? t('off_locked') : t('off_unlocked')}`;
-  document.getElementById('svgFDiffTxt').setAttribute('fill', fCol);
-  document.getElementById('svgFrontShaftL').setAttribute('stroke', fLocked ? '#f59e0b' : '#475569');
-  document.getElementById('svgFrontShaftR').setAttribute('stroke', fLocked ? '#f59e0b' : '#475569');
-
-  // Rear diff SVG
-  const rCol = !drv.elsd ? '#64748b' : (rLocked ? '#f59e0b' : '#10b981');
-  document.getElementById('svgRearDiffCirc').setAttribute('stroke', rCol);
-  document.getElementById('svgRearDiffCirc').setAttribute('fill', rLocked ? 'rgba(245,158,11,0.22)' : '#1e293b');
-  document.getElementById('svgRearDiffCirc').classList.toggle('elsd-locked', rLocked);
-  document.getElementById('svgRDiffIcon').textContent = !drv.elsd ? '⚙️' : (rLocked ? '🔒' : '🔓');
-  document.getElementById('svgRDiffPct').textContent = !drv.elsd ? 'OPEN' : `${rPct}%`;
-  document.getElementById('svgRDiffTxt').textContent = !drv.elsd
-    ? `${t('off_r_short')}: ${t('off_open')}`
-    : `${t('off_r_short')}: ${rLocked ? t('off_locked') : t('off_unlocked')}`;
-  document.getElementById('svgRDiffTxt').setAttribute('fill', rCol);
-  document.getElementById('svgRearShaftL').setAttribute('stroke', rLocked ? '#f59e0b' : '#475569');
-  document.getElementById('svgRearShaftR').setAttribute('stroke', rLocked ? '#f59e0b' : '#475569');
-
-  // Highlight wheels when locked
-  ['svgWheelFL','svgWheelFR'].forEach(id => {
-    document.querySelector('#'+id+' rect').setAttribute('stroke', fLocked ? '#f59e0b' : (has4x4 ? '#64748b' : '#334155'));
-  });
-  ['svgWheelRL','svgWheelRR'].forEach(id => {
-    document.querySelector('#'+id+' rect').setAttribute('stroke', rLocked ? '#f59e0b' : '#64748b');
-  });
+  const sTrRect = document.getElementById('svgSideTrRect');
+  const sTrTemp = document.getElementById('svgSideTrTemp');
+  if(sTrRect){
+    sTrRect.setAttribute('stroke', trCol);
+    sTrRect.classList.toggle('temp-hot', trT >= 110);
+  }
+  if(sTrTemp){
+    sTrTemp.textContent = `${trT} °C`;
+    sTrTemp.setAttribute('fill', trCol === '#ef4444' ? '#fca5a5' : '#ffffff');
+  }
 
   // Summary cards below SVG
-  document.getElementById('offCardFDiff').textContent = !drv.frontDiff ? '— (2WD)' : (!drv.elsd ? t('off_open') : `${fLocked ? t('off_locked') : t('off_unlocked')} (${fPct} %)`);
-  document.getElementById('offCardFDiff').style.color = fCol;
-  document.getElementById('offCardRDiff').textContent = !drv.elsd ? t('off_open') : `${rLocked ? t('off_locked') : t('off_unlocked')} (${rPct} %)`;
-  document.getElementById('offCardRDiff').style.color = rCol;
+  const vWade = document.getElementById('offValWade');
+  const vApp = document.getElementById('offValApp');
+  const vBreak = document.getElementById('offValBreak');
+  const vDep = document.getElementById('offValDep');
+  const vTemps = document.getElementById('offValTemps');
+  const vSpacer = document.getElementById('offValSpacer');
+  if(vWade) vWade.textContent = `${geom.wadeCm} cm`;
+  if(vApp) vApp.textContent = `${geom.appDeg.toFixed(1).replace('.', ',')}°`;
+  if(vBreak) vBreak.textContent = `${geom.breakDeg.toFixed(1).replace('.', ',')}°`;
+  if(vDep) vDep.textContent = `${geom.depDeg.toFixed(1).replace('.', ',')}°`;
+  if(vTemps){
+    vTemps.textContent = `${isNaN(engT) ? '--' : engT} °C / ${trT} °C`;
+    vTemps.style.color = (engT >= 104 || trT >= 110) ? '#f87171' : '#f8fafc';
+  }
+  if(vSpacer) vSpacer.textContent = spMm > 0 ? `${spMm} mm (+${spMm * 2} mm)` : '0 mm (+0 mm)';
 
-  // Offroad thermal & drivetrain alerts
+  // Alerts
   const alerts = [];
-  if(trT !== null && trT >= 110){
-    alerts.push(`<div class="alert-box err"><strong>🔥 ${t('off_warn_trans_hi')} (${trT} °C):</strong> ${t('off_warn_trans_txt')}</div>`);
+  if(trT >= 110){
+    alerts.push(`<div class="alert-box err"><strong>🔥 PŘEHŘÁTÍ PŘEVODOVKY (${trT} °C):</strong> Zastavte, zařaďte P/N a nechte motor běžet na volnoběh pro dochlazení.</div>`);
   }
   if(engT >= 104){
-    alerts.push(`<div class="alert-box err"><strong>🔥 ${t('off_warn_eng_hi')} (${engT} °C)!</strong></div>`);
+    alerts.push(`<div class="alert-box err"><strong>🔥 PŘEHŘÁTÍ MOTORU (${engT} °C):</strong> Zpomalte a zkontrolujte chlazení motoru.</div>`);
   }
-  if((fLocked || rLocked) && liveData.speed > 45){
-    alerts.push(`<div class="alert-box"><strong>⚠️ ELSD:</strong> ${t('off_warn_elsd_spd')}</div>`);
+  const hint = document.getElementById('offObdStatusHint');
+  if(hint){
+    if(obdConnected){
+      hint.innerHTML = '✅ <strong>OBD připojeno</strong> – data běží na pozadí při přepínání záložek.';
+    } else if(simRunning){
+      hint.innerHTML = '🧪 <strong>Aktivní simulátor ze záložky OBD Live</strong> – teploty se přenášejí automaticky.';
+    } else {
+      hint.innerHTML = 'OBD připojíte na záložce <strong>OBD Live</strong> – spojení pak zůstává aktivní i při přepínání oken.';
+    }
   }
   document.getElementById('offroadAlerts').innerHTML = alerts.join('');
+}
+
+function getActiveTiltOffset(){
+  const mode = state.config.tiltCalMode || 'auto';
+  if(mode === 'manual'){
+    return {
+      roll: parseFloat(state.config.tiltManualRoll) || 0,
+      pitch: parseFloat(state.config.tiltManualPitch) || 0
+    };
+  }
+  return tiltOffset;
+}
+
+function syncTiltModeUI(){
+  const mode = state.config.tiltCalMode || 'auto';
+  const btnAuto = document.getElementById('btnCalAuto');
+  const btnMan = document.getElementById('btnCalManual');
+  const panel = document.getElementById('tiltManualPanel');
+  const pill = document.getElementById('tiltStatusPill');
+  const rInp = document.getElementById('tiltManRollInput');
+  const pInp = document.getElementById('tiltManPitchInput');
+  if(btnAuto) btnAuto.className = 'btn btn-sm ' + (mode === 'auto' ? 'btn-primary' : '');
+  if(btnMan) btnMan.className = 'btn btn-sm ' + (mode === 'manual' ? 'btn-primary' : '');
+  if(panel) panel.style.display = mode === 'manual' ? 'block' : 'none';
+  if(rInp) rInp.value = String(parseFloat(state.config.tiltManualRoll) || 0);
+  if(pInp) pInp.value = String(parseFloat(state.config.tiltManualPitch) || 0);
+  if(pill){
+    const mLbl = mode === 'manual' ? 'RUČNÍ' : 'AUTO';
+    pill.textContent = `Režim: ${mLbl} • ${tiltEnabled ? 'Aktivní' : 'Vypnuto'}`;
+    pill.className = 'pill ' + (tiltEnabled ? 'ok' : '');
+  }
+}
+
+function setTiltCalMode(mode){
+  state.config.tiltCalMode = mode === 'manual' ? 'manual' : 'auto';
+  saveState();
+  syncTiltModeUI();
+  const off = getActiveTiltOffset();
+  updateTiltDisplay(lastRawAngles.roll - off.roll, lastRawAngles.pitch - off.pitch);
+}
+
+function applyManualTiltInputs(){
+  const rVal = parseFloat(document.getElementById('tiltManRollInput')?.value);
+  const pVal = parseFloat(document.getElementById('tiltManPitchInput')?.value);
+  state.config.tiltManualRoll = isNaN(rVal) ? 0 : rVal;
+  state.config.tiltManualPitch = isNaN(pVal) ? 0 : pVal;
+  state.config.tiltCalMode = 'manual';
+  saveState();
+  syncTiltModeUI();
+  const off = getActiveTiltOffset();
+  updateTiltDisplay(lastRawAngles.roll - off.roll, lastRawAngles.pitch - off.pitch);
+}
+
+function captureCurrentAsManualOffset(){
+  if(!tiltEnabled){
+    toggleTiltSensor();
+  }
+  state.config.tiltManualRoll = Number(lastRawAngles.roll.toFixed(1));
+  state.config.tiltManualPitch = Number(lastRawAngles.pitch.toFixed(1));
+  state.config.tiltCalMode = 'manual';
+  saveState();
+  syncTiltModeUI();
+  updateTiltDisplay(0, 0);
+}
+
+async function toggleTiltSensor(){
+  const btn = document.getElementById('btnTiltToggle');
+  const hint = document.getElementById('tiltSensorHint');
+  if(tiltEnabled){
+    tiltEnabled = false;
+    window.removeEventListener('deviceorientation', handleOrientationEvent);
+    if(btn) btn.textContent = '📐 Zapnout senzory náklonu';
+    syncTiltModeUI();
+    return;
+  }
+  if(!('DeviceOrientationEvent' in window)){
+    if(hint) hint.textContent = 'Zařízení nepodporuje senzory orientace (DeviceOrientationEvent).';
+    return;
+  }
+  try{
+    if(typeof DeviceOrientationEvent.requestPermission === 'function'){
+      const res = await DeviceOrientationEvent.requestPermission();
+      if(res !== 'granted'){
+        if(hint) hint.textContent = 'Přístup k senzorům náklonu nebyl povolen.';
+        return;
+      }
+    }
+  }catch{}
+  tiltEnabled = true;
+  window.addEventListener('deviceorientation', handleOrientationEvent, true);
+  if(btn) btn.textContent = '⏹️ Vypnout senzory náklonu';
+  syncTiltModeUI();
+  if(hint) hint.textContent = 'Senzory aktivní. Natočte telefon do požadované nuly (např. na zrcátku) a stiskněte Kalibrovat (0°) nebo použijte Ruční kalibraci.';
+}
+
+let lastRawAngles = { roll: 0, pitch: 0 };
+
+function handleOrientationEvent(e){
+  if(!tiltEnabled) return;
+  const gamma = typeof e.gamma === 'number' ? e.gamma : 0; // left/right tilt
+  const beta = typeof e.beta === 'number' ? e.beta : 0;   // front/back tilt
+  const orient = (screen.orientation && typeof screen.orientation.angle === 'number')
+    ? screen.orientation.angle
+    : (typeof window.orientation === 'number' ? window.orientation : 0);
+
+  let roll = gamma;
+  let pitch = beta;
+  if(Math.abs(orient) === 90){
+    roll = beta;
+    pitch = gamma;
+  }
+  lastRawAngles = { roll, pitch };
+  const off = getActiveTiltOffset();
+  updateTiltDisplay(roll - off.roll, pitch - off.pitch);
+}
+
+function calibrateTilt(){
+  if(!tiltEnabled){
+    toggleTiltSensor();
+  }
+  if((state.config.tiltCalMode || 'auto') === 'manual'){
+    state.config.tiltManualRoll = Number(lastRawAngles.roll.toFixed(1));
+    state.config.tiltManualPitch = Number(lastRawAngles.pitch.toFixed(1));
+    saveState();
+    syncTiltModeUI();
+  } else {
+    tiltOffset.roll = lastRawAngles.roll;
+    tiltOffset.pitch = lastRawAngles.pitch;
+  }
+  updateTiltDisplay(0, 0);
+}
+
+function resetTiltCal(){
+  if((state.config.tiltCalMode || 'auto') === 'manual'){
+    state.config.tiltManualRoll = 0;
+    state.config.tiltManualPitch = 0;
+    saveState();
+    syncTiltModeUI();
+  } else {
+    tiltOffset = { roll: 0, pitch: 0 };
+  }
+  updateTiltDisplay(lastRawAngles.roll, lastRawAngles.pitch);
+}
+
+function updateTiltDisplay(rollDeg, pitchDeg){
+  syncTiltModeUI();
+  const rVal = Number(rollDeg) || 0;
+  const pVal = Number(pitchDeg) || 0;
+  const absRoll = Math.abs(rVal);
+
+  const rEl = document.getElementById('tiltRollVal');
+  const rDir = document.getElementById('tiltRollDir');
+  const rBar = document.getElementById('tiltRollBar');
+  if(rEl){
+    rEl.textContent = `${absRoll.toFixed(1).replace('.', ',')}°`;
+    rEl.style.color = absRoll >= 30 ? '#f87171' : (absRoll >= 20 ? '#fbbf24' : '#34d399');
+  }
+  if(rDir){
+    if(absRoll < 1.5) rDir.textContent = 'Rovina';
+    else rDir.textContent = rVal > 0 ? 'Náklon vpravo' : 'Náklon vlevo';
+  }
+  if(rBar){
+    const pct = Math.min(50, (absRoll / 35) * 50);
+    rBar.style.width = `${pct.toFixed(1)}%`;
+    rBar.style.marginLeft = rVal >= 0 ? '50%' : `${(50 - pct).toFixed(1)}%`;
+    rBar.className = 'progress-bar ' + (absRoll >= 30 ? 'bg-err' : (absRoll >= 20 ? 'bg-warn' : 'bg-ok'));
+  }
+
+  const pEl = document.getElementById('tiltPitchVal');
+  const pDir = document.getElementById('tiltPitchDir');
+  const pBar = document.getElementById('tiltPitchBar');
+  const absPitch = Math.abs(pVal);
+  if(pEl){
+    pEl.textContent = `${absPitch.toFixed(1).replace('.', ',')}°`;
+    pEl.style.color = absPitch >= 35 ? '#f87171' : (absPitch >= 25 ? '#fbbf24' : '#38bdf8');
+  }
+  if(pDir){
+    if(absPitch < 1.5) pDir.textContent = 'Rovina';
+    else pDir.textContent = pVal > 0 ? 'Stoupání' : 'Klesání';
+  }
+  if(pBar){
+    const pct = Math.min(50, (absPitch / 40) * 50);
+    pBar.style.width = `${pct.toFixed(1)}%`;
+    pBar.style.marginLeft = pVal >= 0 ? '50%' : `${(50 - pct).toFixed(1)}%`;
+    pBar.className = 'progress-bar ' + (absPitch >= 35 ? 'bg-err' : (absPitch >= 25 ? 'bg-warn' : 'bg-ok'));
+  }
+
+  if(absRoll >= 25 && !tiltAlertActive){
+    tiltAlertActive = true;
+    beepAlert();
+  } else if(absRoll < 20){
+    tiltAlertActive = false;
+  }
 }
 
 // ==================== MULTI-LANGUAGE (CS, EN, PL, DE, RU) ====================
