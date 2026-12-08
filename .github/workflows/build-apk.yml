@@ -30,10 +30,11 @@ jobs:
 
       - name: Prepare www folder & sync Capacitor
         run: |
+          set -e
           mkdir -p www
-          if [ -f index.html ]; then cp index.html www/; fi
-          if [ -f icon-192.png ]; then cp icon-192.png www/; fi
-          if [ -f icon-512.png ]; then cp icon-512.png www/; fi
+          [ -f index.html ] && cp index.html www/
+          [ -f icon-192.png ] && cp icon-192.png www/
+          [ -f icon-512.png ] && cp icon-512.png www/
           if [ ! -d android ]; then
             npx cap add android
           fi
@@ -49,53 +50,48 @@ jobs:
         run: |
           rm -rf android/app/src/main/res/mipmap-anydpi-v26
           for dir in android/app/src/main/res/mipmap-*; do
-            if [ -d "$dir" ]; then
-              if [ -f www/icon-192.png ]; then
-                cp www/icon-192.png "$dir/ic_launcher.png" || true
-                cp www/icon-192.png "$dir/ic_launcher_round.png" || true
-                cp www/icon-192.png "$dir/ic_launcher_foreground.png" || true
-              fi
+            if [ -d "$dir" ] && [ -f www/icon-192.png ]; then
+              cp www/icon-192.png "$dir/ic_launcher.png" || true
+              cp www/icon-192.png "$dir/ic_launcher_round.png" || true
+              cp www/icon-192.png "$dir/ic_launcher_foreground.png" || true
             fi
           done
 
-      - name: Force minSdkVersion 24, versionCode & versionName
+      - name: Force SDK 24/36, versionCode 4 & versionName 2.3.1
         run: |
           python3 - << 'EOF'
           import pathlib, re
 
-          gradle_files = [
-              pathlib.Path("android/variables.gradle"),
-              pathlib.Path("android/app/build.gradle"),
-          ]
-
-          for p in gradle_files:
+          for path_str in ["android/variables.gradle", "android/app/build.gradle"]:
+              p = pathlib.Path(path_str)
               if p.exists():
-                  before = p.read_text(encoding="utf-8")
-                  after = re.sub(
+                  text = p.read_text(encoding="utf-8")
+                  text = re.sub(
                       r"\b(minSdk(?:Version)?\s*(?:=|:)?\s*)(?:1[6-9]|2[0-3])\b",
                       r"\g<1>24",
-                      before,
+                      text,
                   )
-                  p.write_text(after, encoding="utf-8")
-                  print(f"=== {p} (matching lines) ===")
-                  for line in after.splitlines():
-                      if "minSdk" in line.lower() or "versionCode" in line or "versionName" in line:
+                  text = re.sub(
+                      r"\b((?:compileSdk|targetSdk)(?:Version)?\s*(?:=|:)?\s*)[0-9]+\b",
+                      r"\g<1>36",
+                      text,
+                  )
+                  text = re.sub(
+                      r"\b(versionCode\s+)[0-9]+\b",
+                      r"\g<1>4",
+                      text,
+                  )
+                  text = re.sub(
+                      r'(\bversionName\s+)"[^"]*"',
+                      r'\1"2.3.1"',
+                      text,
+                  )
+                  p.write_text(text, encoding="utf-8")
+                  print(f"=== {p} ===")
+                  for line in text.splitlines():
+                      if any(k in line.lower() for k in ("minsdk", "compilesdk", "targetsdk", "versioncode", "versionname")):
                           print(" ", line)
-
-          manifest = pathlib.Path("android/app/src/main/AndroidManifest.xml")
-          if manifest.exists():
-              m_text = manifest.read_text(encoding="utf-8")
-              m_after = re.sub(
-                  r'(android:minSdkVersion=["\'])(?:1[6-9]|2[0-3])(["\'])',
-                  r"\g<1>24\g<2>",
-                  m_text,
-              )
-              manifest.write_text(m_after, encoding="utf-8")
           EOF
-          if [ -f android/app/build.gradle ]; then
-            sed -i 's/versionCode 1/versionCode 3/g' android/app/build.gradle
-            sed -i 's/versionName "1.0"/versionName "2.3.0"/g' android/app/build.gradle
-          fi
 
       - name: Build Debug APK (for testing)
         run: |
@@ -121,7 +117,6 @@ jobs:
           mkdir -p android/app
           echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > android/release.keystore
           cp android/release.keystore android/app/release.keystore
-          ls -lh android/release.keystore android/app/release.keystore
           cd android
           ./gradlew bundleRelease \
             -Pandroid.injected.signing.store.file=release.keystore \
