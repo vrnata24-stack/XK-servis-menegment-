@@ -58,9 +58,13 @@ jobs:
             fi
           done
 
-      - name: Set Google Play versionCode & versionName
+      - name: Set minSdkVersion 24, versionCode & versionName
         run: |
+          if [ -f android/variables.gradle ]; then
+            sed -i -E 's/(minSdkVersion\s*=\s*)[0-9]+/\124/g' android/variables.gradle
+          fi
           if [ -f android/app/build.gradle ]; then
+            sed -i -E 's/(minSdkVersion\s+)[0-9]+/\124/g' android/app/build.gradle
             sed -i 's/versionCode 1/versionCode 3/g' android/app/build.gradle
             sed -i 's/versionName "1.0"/versionName "2.3.0"/g' android/app/build.gradle
           fi
@@ -91,7 +95,11 @@ jobs:
           cp android/release.keystore android/app/release.keystore
           ls -lh android/release.keystore android/app/release.keystore
           cd android
-          ./gradlew bundleRelease             -Pandroid.injected.signing.store.file=release.keystore             -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD"             -Pandroid.injected.signing.key.alias="$KEY_ALIAS"             -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+          ./gradlew bundleRelease \
+            -Pandroid.injected.signing.store.file=release.keystore \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
 
       - name: Clean up temporary keystore files
         if: always()
